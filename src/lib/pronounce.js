@@ -29,3 +29,27 @@ export function applyDictionary(text, entries) {
   }
   return t;
 }
+
+// Entrées de départ FRANÇAIS (testées avec espeak-ng « fr ») : à ajuster avec « Écouter ».
+export const DEFAULT_ENTRIES_FR = [
+  { from: 'Lepolo', to: 'Lépolo' },
+  { from: 'Caracol', to: 'Caracol' },
+  { from: 'CODEVI', to: 'Codévi' },
+  { from: 'Pétion-Ville', to: 'Pétyon-Ville' },
+  { from: 'Pétionville', to: 'Pétyonville' },
+  { from: 'Port-au-Prince', to: 'Port-au-Prince' },
+  { from: 'Cap-Haïtien', to: 'Cap-Haïssien' },
+  { from: 'Jacmel', to: 'Jacmel' },
+  { from: 'Les Cayes', to: 'Les Cayes' },
+  { from: 'Gonaïves', to: 'Gonaïves' },
+  { from: 'Léogâne', to: 'Léogane' },
+  { from: 'Hinche', to: 'Hinche' },
+  { from: 'Ouanaminthe', to: 'Ouanaminte' },
+  { from: 'Kenscoff', to: 'Kinscof' },
+  { from: 'Petit-Goâve', to: 'Petit-Goave' },
+  { from: 'Delmas', to: 'Delmass' },
+  { from: 'Jérémie', to: 'Jérémie' },
+  { from: 'Fort-Liberté', to: 'Fort-Liberté' },
+  { from: 'Jean-Rabel', to: 'Jean-Rabel' },
+  { from: 'Mirebalais', to: 'Mirebalais' },
+];

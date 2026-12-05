@@ -1,6 +1,7 @@
 import './style.css';
 import { $, $$ } from './lib/util.js';
 import { requestPersistence } from './db.js';
+import { t, L, getLang, setLang, onLang } from './i18n.js';
 
 const views = {
   gen: () => import('./ui/generator.js'),
@@ -12,9 +13,9 @@ const views = {
 let current = null;
 let unmount = null;
 
-async function show(tab) {
+async function show(tab, force = false) {
   if (!views[tab]) tab = 'gen';
-  if (current === tab) return;
+  if (current === tab && !force) return;
   try { unmount?.(); } catch { /* ignore */ }
   unmount = null; current = tab;
   $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
@@ -24,21 +25,30 @@ async function show(tab) {
   if (current !== tab) return;
   root.innerHTML = '';
   unmount = (await mod.mount(root)) || null;
-  window.scrollTo(0, 0);
+  if (!force) window.scrollTo(0, 0);
   if (location.hash !== '#' + tab) history.replaceState(null, '', '#' + tab);
 }
 window.vwaShow = show;
 
-$$('.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
-window.addEventListener('hashchange', () => show(location.hash.slice(1)));
-
-// Indicateur réseau
+// textes fixes de l'interface (en-tête, navigation, pied de page)
+function applyStatic() {
+  document.documentElement.lang = getLang();
+  $$('[data-i18n]').forEach((e) => { e.textContent = t(e.dataset.i18n); });
+  $$('[data-i18n-l]').forEach((e) => { e.innerHTML = L(e.dataset.i18nL); });
+  $('#ui-lang').value = getLang();
+  net();
+}
 function net() {
   const c = $('#net'); const on = navigator.onLine;
-  c.textContent = on ? 'An liy · en ligne' : 'Òf liy · hors ligne';
+  c.textContent = t(on ? 'net.on' : 'net.off');
   c.className = 'chip ' + (on ? 'on' : 'off');
 }
-addEventListener('online', net); addEventListener('offline', net); net();
+$('#ui-lang').addEventListener('change', (e) => setLang(e.target.value));
+onLang(() => { applyStatic(); show(current || 'gen', true); });
+addEventListener('online', net); addEventListener('offline', net);
+
+$$('.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 
 // Installation PWA
 let deferred;
@@ -49,9 +59,10 @@ $('#btn-install').addEventListener('click', async () => {
 });
 addEventListener('appinstalled', () => $('#btn-install').classList.add('hidden'));
 
-// Service worker (hors ligne)
+// Service worker (hors ligne). Il ne touche JAMAIS aux voix ni aux enregistrements.
 if ('serviceWorker' in navigator && !import.meta.env.DEV) {
   navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
 }
 requestPersistence();
+applyStatic();
 show(location.hash.slice(1) || 'gen');

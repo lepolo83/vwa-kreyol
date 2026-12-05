@@ -1,155 +1,185 @@
-import { $, esc, toast, download, fmtDur, fmtMB } from '../lib/util.js';
+import { esc, toast, download, fmtDur, fmtMB } from '../lib/util.js';
 import { getSetting, setSetting, dbSet, dbDel, dbEntries, dbGet } from '../db.js';
-import { isBaseModelInstalled, downloadBaseModel, generate, listCustomVoices, BASE_MODEL } from '../engine.js';
+import { downloadBaseModel, generate, BASE_MODEL } from '../engine.js';
+import { listVoices, installCatalogVoice, CATALOG } from '../voicestore.js';
+import { loadDictionary } from '../dictstore.js';
 import { playSamples, stopPlayback, toWavBlob, toMp3Blob } from '../audio.js';
 import { decodeWav } from '../lib/wav.js';
-import { DEFAULT_ENTRIES } from '../lib/pronounce.js';
+import { t, t2, L, getLang } from '../i18n.js';
 
-export async function loadDictionary() {
-  let d = await getSetting('dict', null);
-  if (!d) { d = DEFAULT_ENTRIES; await setSetting('dict', d); }
-  return d;
-}
+const RECOMMENDED_FR = 'fr_FR-siwis-medium';
 
 export async function mount(root) {
-  const installed = await isBaseModelInstalled();
-  const voices = await listCustomVoices();
   const draft = await getSetting('draft', '');
-  const prefs = await getSetting('genprefs', { voice: 'base', speed: 1, expr: 0.5, pause: 0.4 });
+  const prefs = await getSetting('genprefs', {});
+  const P = { lang: prefs.lang || getLang(), voices: prefs.voices || {}, speakers: prefs.speakers || {}, speed: prefs.speed ?? 1, expr: prefs.expr ?? 0.5, pause: prefs.pause ?? 0.4 };
+  let voices = await listVoices();
 
   root.innerHTML = `
-  <section class="card ${installed ? 'hidden' : ''}" id="setup">
-    <h2>Premye lansman <small class="fr">Premier lancement</small></h2>
-    <p>Pou fè vwa a mache san entènèt, telechaje modèl vwa a yon sèl fwa (${fmtMB(BASE_MODEL.size)}). Apre sa, l ap mache <strong>san entènèt</strong>.
-      <small class="fr">Téléchargez le modèle de voix une seule fois. Ensuite tout fonctionne hors ligne. Utilisez le Wi-Fi si possible.</small></p>
-    <div class="row"><button class="btn primary big" id="dl">⬇️ Telechaje vwa a</button></div>
+  <section class="card hidden" id="setup">
+    <h2 id="s-title"></h2><p id="s-text"></p>
+    <div class="row"><button class="btn primary big" id="dl"></button><button class="btn" id="seeall"></button></div>
     <div class="bar" id="dlbar" style="margin-top:12px;display:none"><i></i></div>
     <p class="muted" id="dltxt"></p>
   </section>
 
   <section class="card">
-    <label for="txt">Tèks pou li <span class="fr">Texte à lire</span></label>
-    <textarea id="txt" placeholder="Tape oswa kole tèks ou a la a… / Tapez ou collez votre texte ici…">${esc(draft)}</textarea>
-    <div class="row sp" style="margin-top:6px"><small id="count" class="muted"></small><button class="btn small" id="clr" type="button">Efase / Effacer</button></div>
+    <label for="txt">${L('gen.text')}</label>
+    <textarea id="txt" placeholder="${esc(t('gen.ph'))}">${esc(draft)}</textarea>
+    <div class="row sp" style="margin-top:6px"><small id="count" class="muted"></small><button class="btn small" id="clr" type="button">${t('gen.clear')}</button></div>
   </section>
 
   <section class="card">
     <div class="grid2">
-      <div><label for="voice">Vwa <span class="fr">Voix</span></label>
-        <select id="voice"><option value="base">Vwa debaz (MMS kreyòl)</option>${voices.map((v) => `<option value="${v.id}">${esc(v.name)} (vwa mwen)</option>`).join('')}</select></div>
-      <div><label for="speed">Vitès <span class="fr">Vitesse</span> : <output id="o-speed"></output></label>
-        <input type="range" id="speed" min="0.6" max="1.6" step="0.05"></div>
-      <div><label for="expr">Ekspresivite <span class="fr">Expressivité</span> : <output id="o-expr"></output></label>
-        <input type="range" id="expr" min="0" max="1" step="0.05"></div>
-      <div><label for="pause">Poz ant fraz <span class="fr">Pause entre phrases</span> : <output id="o-pause"></output></label>
-        <input type="range" id="pause" min="0" max="2" step="0.1"></div>
+      <div><label>${L('gen.lang')}</label>
+        <div class="seg" role="group" id="lang"><button data-l="ht">Kreyòl</button><button data-l="fr">Français</button></div></div>
+      <div><label for="voice">${L('gen.voice')}</label><select id="voice"></select>
+        <div id="spk" class="hidden" style="margin-top:8px"><label for="speaker">${L('gen.speaker')}</label><select id="speaker"></select></div></div>
+      <div><label for="speed">${L('gen.speed')} : <output id="o-speed"></output></label><input type="range" id="speed" min="0.6" max="1.6" step="0.05"></div>
+      <div><label for="expr">${L('gen.expr')} : <output id="o-expr"></output></label><input type="range" id="expr" min="0" max="1" step="0.05"></div>
+      <div><label for="pause">${L('gen.pause')} : <output id="o-pause"></output></label><input type="range" id="pause" min="0" max="2" step="0.1"></div>
     </div>
+    <p class="muted" id="frozen" style="margin:10px 0 0"><small></small></p>
   </section>
 
   <section class="card">
     <div class="row">
-      <button class="btn primary big grow" id="go">🎙️ Jenere vwa a <small class="fr" style="color:inherit">Générer</small></button>
-      <button class="btn danger hidden" id="cancel">Anile</button>
+      <button class="btn primary big grow" id="go">🎙️ ${L('gen.go')}</button>
+      <button class="btn danger hidden" id="cancel">${t('common.cancel')}</button>
     </div>
     <div class="bar" id="genbar" style="margin-top:12px;display:none"><i></i></div>
     <p class="muted" id="genstat"></p>
     <div id="result" class="hidden">
       <div class="row">
-        <button class="btn" id="play">▶️ Tande</button>
-        <button class="btn" id="wav">⬇️ WAV</button>
-        <button class="btn" id="mp3">⬇️ MP3</button>
+        <button class="btn" id="play">▶️ ${t('gen.play')}</button>
+        <button class="btn" id="wav">⬇️ WAV</button><button class="btn" id="mp3">⬇️ MP3</button>
         <span class="muted" id="rinfo"></span>
       </div>
     </div>
   </section>
 
-  <section class="card">
-    <h2>Istwa <small class="fr">Historique</small></h2>
-    <div class="list" id="hist"></div>
-  </section>`;
+  <section class="card"><h2>${L('gen.history')}</h2><div class="list" id="hist"></div></section>`;
 
   const S = (id) => root.querySelector('#' + id);
   const txt = S('txt');
-  const upCount = () => { const n = txt.value.trim() ? txt.value.trim().split(/\s+/).length : 0; S('count').textContent = `${n} mo · ${txt.value.length} karaktè`; };
+  const savePrefs = () => setSetting('genprefs', P);
+  const upCount = () => { const n = txt.value.trim() ? txt.value.trim().split(/\s+/).length : 0; S('count').textContent = t('gen.words', { n, c: txt.value.length }); };
   let saveT; txt.addEventListener('input', () => { upCount(); clearTimeout(saveT); saveT = setTimeout(() => setSetting('draft', txt.value), 500); });
   upCount();
   S('clr').onclick = () => { txt.value = ''; upCount(); setSetting('draft', ''); };
 
-  // réglages
-  const sp = S('speed'), ex = S('expr'), pa = S('pause'), vo = S('voice');
-  sp.value = prefs.speed; ex.value = prefs.expr; pa.value = prefs.pause;
-  if ([...vo.options].some((o) => o.value === prefs.voice)) vo.value = prefs.voice;
-  const upOut = () => { S('o-speed').textContent = '×' + (+sp.value).toFixed(2); S('o-expr').textContent = Math.round(ex.value * 100) + ' %'; S('o-pause').textContent = (+pa.value).toFixed(1) + ' s'; setSetting('genprefs', { voice: vo.value, speed: +sp.value, expr: +ex.value, pause: +pa.value }); };
-  [sp, ex, pa, vo].forEach((e) => e.addEventListener('input', upOut)); upOut();
+  // ----- langue / voix -----
+  const installedFor = (lang) => voices.filter((v) => v.installed && v.lang === lang);
+  function renderVoices() {
+    S('lang').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.l === P.lang));
+    const list = installedFor(P.lang);
+    const sel = S('voice');
+    sel.innerHTML = list.length ? list.map((v) => `<option value="${esc(v.id)}">${esc(v.name)}${v.kind === 'custom' ? ' · ' + t('vo.sec.mine').split(' · ')[0] : ''}</option>`).join('') : `<option value="">${t('gen.nolang')}</option>`;
+    if (list.some((v) => v.id === P.voices[P.lang])) sel.value = P.voices[P.lang]; else if (list.length) { sel.value = list[0].id; P.voices[P.lang] = list[0].id; }
+    renderSpeaker();
+    // carte d'installation si aucune voix pour cette langue
+    const setup = S('setup');
+    if (list.length) setup.classList.add('hidden');
+    else {
+      setup.classList.remove('hidden');
+      const fr = P.lang === 'fr';
+      const rec = CATALOG.voices.find((x) => x.id === RECOMMENDED_FR);
+      S('s-title').innerHTML = L(fr ? 'gen.setup.title.fr' : 'gen.setup.title.ht');
+      S('s-text').innerHTML = L(fr ? 'gen.setup.text.fr' : 'gen.setup.text.ht', { size: fmtMB(fr ? rec.size : BASE_MODEL.size), name: 'Siwis (medium)' });
+      S('dl').textContent = '⬇️ ' + t('gen.setup.btn'); S('seeall').textContent = t('gen.setup.more');
+    }
+    S('frozen').firstElementChild.textContent = t('gen.frozen');
+  }
+  function renderSpeaker() {
+    const v = voices.find((x) => x.id === S('voice').value);
+    const box = S('spk');
+    if (v && v.speakers > 1) {
+      const names = v.cat?.speakers?.length ? v.cat.speakers : Array.from({ length: v.speakers }, (_, i) => String(i));
+      S('speaker').innerHTML = names.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
+      S('speaker').value = String(P.speakers[v.id] ?? 0);
+      box.classList.remove('hidden');
+    } else box.classList.add('hidden');
+  }
+  S('lang').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; P.lang = b.dataset.l; savePrefs(); renderVoices(); });
+  S('voice').addEventListener('change', () => { P.voices[P.lang] = S('voice').value; savePrefs(); renderSpeaker(); });
+  S('speaker').addEventListener('change', () => { P.speakers[S('voice').value] = +S('speaker').value; savePrefs(); });
+  S('seeall').onclick = () => window.vwaShow('voices');
 
-  // téléchargement du modèle
+  const sp = S('speed'), ex = S('expr'), pa = S('pause');
+  sp.value = P.speed; ex.value = P.expr; pa.value = P.pause;
+  const upOut = () => { P.speed = +sp.value; P.expr = +ex.value; P.pause = +pa.value; S('o-speed').textContent = '×' + P.speed.toFixed(2); S('o-expr').textContent = Math.round(P.expr * 100) + ' %'; S('o-pause').textContent = P.pause.toFixed(1) + ' s'; savePrefs(); };
+  [sp, ex, pa].forEach((e) => e.addEventListener('input', upOut)); upOut();
+
+  // ----- installation rapide de la voix recommandée -----
   S('dl').onclick = async () => {
     const bar = S('dlbar'); bar.style.display = ''; S('dl').disabled = true;
+    const prog = (g, tot) => { bar.firstElementChild.style.width = (100 * g / tot) + '%'; S('dltxt').textContent = `${fmtMB(g)} / ${fmtMB(tot)}`; };
     try {
-      await downloadBaseModel((g, t) => { bar.firstElementChild.style.width = (100 * g / t) + '%'; S('dltxt').textContent = `${fmtMB(g)} / ${fmtMB(t)}`; });
-      S('setup').classList.add('hidden'); toast('Vwa a pare! / Voix prête.');
-    } catch (e) { S('dl').disabled = false; S('dltxt').textContent = 'Erè: ' + e.message + ' — eseye ankò / réessayez.'; toast('Telechajman echwe', 'bad'); }
+      if (P.lang === 'fr') { await installCatalogVoice(RECOMMENDED_FR, prog); P.voices.fr = 'cat:' + RECOMMENDED_FR; }
+      else { await downloadBaseModel(prog); P.voices.ht = 'base'; }
+      voices = await listVoices(); savePrefs(); renderVoices(); toast(t('gen.ready'));
+    } catch (e) { console.error(e); S('dltxt').textContent = t('common.error') + ' : ' + e.message; toast(t('gen.dlfail'), 'bad'); }
+    S('dl').disabled = false;
   };
 
-  // génération
+  // ----- génération -----
   let last = null, ctl = null, playing = false;
   S('go').onclick = async () => {
-    if (!(await isBaseModelInstalled())) { toast('Telechaje vwa a anvan / Téléchargez d\'abord la voix', 'bad'); S('setup').classList.remove('hidden'); return; }
-    if (!txt.value.trim()) { toast('Ekri yon tèks anvan / Écrivez un texte', 'bad'); return; }
+    const voiceId = S('voice').value;
+    if (!voiceId) { toast(t('gen.err.novoice'), 'bad'); return; }
+    if (!txt.value.trim()) { toast(t('gen.err.notext'), 'bad'); return; }
     stopPlayback(); S('go').disabled = true; S('cancel').classList.remove('hidden'); S('result').classList.add('hidden');
     const bar = S('genbar'); bar.style.display = ''; bar.firstElementChild.style.width = '0';
     ctl = new AbortController();
     try {
-      const dictionary = await loadDictionary();
-      S('genstat').textContent = 'Chajman modèl la… / Chargement du modèle…';
+      const v = voices.find((x) => x.id === voiceId);
+      const dictionary = await loadDictionary(v.lang);
+      S('genstat').textContent = t('gen.loading');
       const t0 = performance.now();
       const r = await generate(txt.value, {
-        voiceId: vo.value, speed: +sp.value, expressivity: +ex.value, pause: +pa.value, dictionary, signal: ctl.signal,
-        onProgress: (i, n, s) => { bar.firstElementChild.style.width = (100 * i / n) + '%'; S('genstat').textContent = i < n ? `Fraz ${i + 1}/${n} : ${s.slice(0, 60)}` : 'Fini / Terminé'; },
+        voiceId, speed: P.speed, expressivity: P.expr, pause: P.pause, speaker: P.speakers[voiceId] || 0, dictionary, signal: ctl.signal,
+        onProgress: (i, n, s) => { bar.firstElementChild.style.width = (100 * i / n) + '%'; S('genstat').textContent = i < n ? t('gen.sentence', { i: i + 1, n, s: s.slice(0, 60) }) : t('common.done'); },
       });
-      last = { samples: r.samples, sr: r.sampleRate, text: txt.value, voice: vo.options[vo.selectedIndex].text };
-      const dur = r.samples.length / r.sampleRate;
-      S('rinfo').textContent = `${fmtDur(dur)} · ${r.sentences.length} fraz · ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+      last = { samples: r.samples, sr: r.sampleRate, text: txt.value, voice: v.name, lang: v.lang };
+      S('rinfo').textContent = t('gen.stat', { d: fmtDur(r.samples.length / r.sampleRate), n: r.sentences.length, s: ((performance.now() - t0) / 1000).toFixed(1) });
       S('result').classList.remove('hidden');
-      await saveHistory(last);
-      renderHistory();
-      play();
+      await saveHistory(last); renderHistory(); play();
     } catch (e) {
-      if (e.name === 'AbortError') S('genstat').textContent = 'Anile / Annulé.';
-      else if (e.message === 'MODEL_MISSING') { S('setup').classList.remove('hidden'); S('genstat').textContent = 'Modèl la pa telechaje. / Modèle non téléchargé.'; }
-      else { console.error(e); S('genstat').textContent = 'Erè: ' + e.message; toast('Erè nan jenerasyon an', 'bad'); }
+      if (e.name === 'AbortError') S('genstat').textContent = t('gen.cancelled');
+      else if (e.message === 'MODEL_MISSING') { voices = await listVoices(); renderVoices(); }
+      else { console.error(e); S('genstat').textContent = t('common.error') + ' : ' + e.message; toast(t('common.error'), 'bad'); }
     } finally { S('go').disabled = false; S('cancel').classList.add('hidden'); setTimeout(() => (bar.style.display = 'none'), 800); }
   };
   S('cancel').onclick = () => ctl?.abort();
 
   const play = async () => {
     if (!last) return;
-    if (playing) { stopPlayback(); playing = false; S('play').textContent = '▶️ Tande'; return; }
-    playing = true; S('play').textContent = '⏹️ Rete';
-    await playSamples(last.samples, last.sr, () => { playing = false; S('play').textContent = '▶️ Tande'; });
+    if (playing) { stopPlayback(); playing = false; S('play').textContent = '▶️ ' + t('gen.play'); return; }
+    playing = true; S('play').textContent = '⏹️ ' + t('gen.stopb');
+    await playSamples(last.samples, last.sr, () => { playing = false; S('play').textContent = '▶️ ' + t('gen.play'); });
   };
   S('play').onclick = play;
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  S('wav').onclick = () => last && download(toWavBlob(last.samples, last.sr), `vwa-kreyol-${stamp()}.wav`);
+  S('wav').onclick = () => last && download(toWavBlob(last.samples, last.sr), `vwa-kreyol-${last.lang || 'ht'}-${stamp()}.wav`);
   S('mp3').onclick = async () => {
     if (!last) return; S('mp3').disabled = true; S('mp3').textContent = 'MP3…';
-    try { download(await toMp3Blob(last.samples, last.sr), `vwa-kreyol-${stamp()}.mp3`); }
+    try { download(await toMp3Blob(last.samples, last.sr), `vwa-kreyol-${last.lang || 'ht'}-${stamp()}.mp3`); }
     catch (e) { toast('MP3: ' + e.message, 'bad'); }
     finally { S('mp3').disabled = false; S('mp3').textContent = '⬇️ MP3'; }
   };
 
-  // historique
+  // ----- historique -----
   async function saveHistory(l) {
     const id = String(Date.now());
-    await dbSet('history', id, { id, text: l.text.slice(0, 4000), voice: l.voice, date: Date.now(), dur: l.samples.length / l.sr, wav: toWavBlob(l.samples, l.sr) });
+    await dbSet('history', id, { id, text: l.text.slice(0, 4000), voice: l.voice, lang: l.lang, date: Date.now(), dur: l.samples.length / l.sr, wav: toWavBlob(l.samples, l.sr) });
     const all = (await dbEntries('history')).sort((a, b) => b[0] - a[0]);
     for (const [k] of all.slice(30)) await dbDel('history', k);
   }
   async function renderHistory() {
     const all = (await dbEntries('history')).sort((a, b) => b[0] - a[0]);
     const box = S('hist');
-    if (!all.length) { box.innerHTML = '<p class="muted">Poko gen anyen. / Rien pour l\'instant.</p>'; return; }
-    box.innerHTML = all.map(([k, h]) => `<div class="item" data-k="${k}"><div class="t"><b>${esc(h.text.slice(0, 70))}${h.text.length > 70 ? '…' : ''}</b><small>${new Date(h.date).toLocaleString()} · ${fmtDur(h.dur)} · ${esc(h.voice)}</small></div>
+    if (!all.length) { box.innerHTML = `<p class="muted">${t('gen.empty')}</p>`; return; }
+    box.innerHTML = all.map(([k, h]) => `<div class="item" data-k="${k}"><div class="t"><b>${esc(h.text.slice(0, 70))}${h.text.length > 70 ? '…' : ''}</b><small>${new Date(h.date).toLocaleString()} · ${fmtDur(h.dur)} · ${(h.lang || 'ht').toUpperCase()} · ${esc(h.voice)}</small></div>
       <button class="btn small" data-a="play">▶️</button><button class="btn small" data-a="wav">⬇️</button><button class="btn small danger" data-a="del">🗑️</button></div>`).join('');
   }
   S('hist').addEventListener('click', async (e) => {
@@ -158,11 +188,10 @@ export async function mount(root) {
     if (b.dataset.a === 'del') { await dbDel('history', k); renderHistory(); return; }
     if (b.dataset.a === 'wav') { download(h.wav, `vwa-kreyol-${k}.wav`); return; }
     const d = decodeWav(new Uint8Array(await h.wav.arrayBuffer()));
-    last = { samples: d.samples, sr: d.sampleRate, text: h.text, voice: h.voice };
+    last = { samples: d.samples, sr: d.sampleRate, text: h.text, voice: h.voice, lang: h.lang };
     S('result').classList.remove('hidden'); S('rinfo').textContent = fmtDur(h.dur);
     playing = false; play();
   });
-  renderHistory();
-
+  renderVoices(); renderHistory();
   return () => { stopPlayback(); ctl?.abort(); };
 }

@@ -6,3 +6,7 @@ public/models
 *.log
 .DS_Store
 tests/out
+.tmp
+public/phonemize
+tests/voices
+tests/dist-v2

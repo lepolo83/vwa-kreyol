@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Vwa Kreyòl — Voix off en créole haïtien</title>
-  <meta name="description" content="Générateur de voix off en créole haïtien, hors ligne. Développé par Lepolo.">
+  <title>Vwa Kreyòl — Voix off créole & français</title>
+  <meta name="description" content="Générateur de voix off en créole haïtien et en français, hors ligne. Développé par Lepolo.">
   <meta name="theme-color" content="#0e1320">
   <meta name="color-scheme" content="dark">
   <link rel="manifest" href="manifest.webmanifest">
@@ -14,17 +14,20 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><img src="icons/icon.svg" alt="" width="32" height="32"><div><h1>Vwa Kreyòl</h1><span class="sub">Vwa òf an kreyòl ayisyen · voix off</span></div></div>
-    <div class="top-r"><span id="net" class="chip" title="Koneksyon">…</span><button id="btn-install" class="btn small hidden" type="button">Enstale</button></div>
+    <div class="brand"><img src="icons/icon.svg" alt="" width="32" height="32"><div><h1>Vwa Kreyòl</h1><span class="sub" data-i18n="app.sub"></span></div></div>
+    <div class="top-r">
+      <select id="ui-lang" class="langsel" aria-label="Lang entèfas / Langue de l'interface"><option value="ht">Kreyòl</option><option value="fr">Français</option></select>
+      <span id="net" class="chip" title="Koneksyon">…</span><button id="btn-install" class="btn small hidden" type="button" data-i18n="install"></button>
+    </div>
   </header>
   <main id="view" tabindex="-1"></main>
   <nav class="tabs" aria-label="Navigasyon">
-    <button data-tab="gen" class="active"><i>🎙️</i><span>Jenere<small>Générer</small></span></button>
-    <button data-tab="dict"><i>📖</i><span>Pwononsyasyon<small>Prononciation</small></span></button>
-    <button data-tab="studio"><i>⏺️</i><span>Estidyo<small>Studio</small></span></button>
-    <button data-tab="voices"><i>🗣️</i><span>Vwa mwen<small>Ma voix</small></span></button>
-    <button data-tab="more"><i>ℹ️</i><span>Plis<small>Aide · À propos</small></span></button>
+    <button data-tab="gen" class="active"><i>🎙️</i><span data-i18n-l="nav.gen"></span></button>
+    <button data-tab="dict"><i>📖</i><span data-i18n-l="nav.dict"></span></button>
+    <button data-tab="studio"><i>⏺️</i><span data-i18n-l="nav.studio"></span></button>
+    <button data-tab="voices"><i>🗣️</i><span data-i18n-l="nav.voices"></span></button>
+    <button data-tab="more"><i>ℹ️</i><span data-i18n-l="nav.more"></span></button>
   </nav>
-  <footer class="foot">Vwa Kreyòl · Développé par <strong>Lepolo</strong> · com.lepolo.vwakreyol</footer>
+  <footer class="foot"><span data-i18n="foot"></span>&nbsp;<strong>Lepolo</strong>&nbsp;· Vwa Kreyòl · com.lepolo.vwakreyol</footer>
 </body>
 </html>

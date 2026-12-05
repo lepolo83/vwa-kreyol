@@ -65,3 +65,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 details{background:#0e1424;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0}
 summary{cursor:pointer;font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.langsel{width:auto;padding:4px 8px;font-size:.85rem;border-radius:99px;min-height:30px}
+.tabs button small{display:block}
+.sec{display:block;color:var(--muted);font-size:.82em;font-weight:400}
+.vcard{display:flex;flex-direction:column;gap:6px;background:#0e1424;border:1px solid var(--line);border-radius:12px;padding:12px}
+.vcard .meta{font-size:.82rem;color:var(--muted)}
+.vcard.on{border-color:rgba(76,214,138,.5)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{background:var(--surface2);color:var(--text);border:0;padding:8px 16px;font:inherit;cursor:pointer;min-height:40px}
+.seg button.active{background:var(--accent);color:var(--accent-ink);font-weight:700}

@@ -94,7 +94,8 @@ export function creoleToPhonemes(text) {
 }
 
 // Construit les ids Piper : ^ p1 _ p2 _ ... pn _ $   (BOS, phonèmes séparés par PAD, EOS)
-export function phonemesToIds(phonemes, idMap) {
+// `clusters` (optionnel) = config.vowel_clusters de Piper 1.5 : [['a','ɪ'],...] fusionnés si la table a la clé « aɪ ».
+export function phonemesToIds(phonemes, idMap, clusters = []) {
   const idOf = (k) => {
     const v = idMap[k];
     return Array.isArray(v) ? v : v === undefined ? null : [v];
@@ -102,7 +103,9 @@ export function phonemesToIds(phonemes, idMap) {
   const ids = [];
   const bos = idOf('^'), eos = idOf('$'), pad = idOf('_');
   if (bos) ids.push(...bos);
-  for (const p of phonemes) {
+  for (let i = 0; i < phonemes.length; i++) {
+    let p = phonemes[i];
+    if (clusters.length && i + 1 < phonemes.length && clusters.some((c) => c[0] === p && c[1] === phonemes[i + 1]) && idOf(p + phonemes[i + 1])) { p += phonemes[i + 1]; i++; }
     const v = idOf(p);
     if (!v) continue;
     ids.push(...v);

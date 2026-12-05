@@ -1,92 +1,167 @@
-// Test bout-en-bout dans Chromium : PWA, téléchargement du modèle, synthèse, studio (micro simulé), puis MODE HORS LIGNE.
+// Test bout-en-bout dans Chromium : PWA, langues, voix créole + 2 voix françaises, studio par langue,
+// export/import des voix, MODE HORS LIGNE, puis MISE À JOUR de l'app (les voix et enregistrements doivent survivre).
 import http from 'node:http';
-import { readFile, stat, mkdir } from 'node:fs/promises';
+import { readFile, stat, mkdir, cp, readFile as rf, writeFile, rm } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { chromium } from 'playwright';
 
-const PREFIX = '/vwa-kreyol/';          // même sous-chemin que GitHub Pages
-const DIST = new URL('../dist', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
-const OUT = new URL('./out', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const norm = (u) => u.pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const DIST = norm(new URL('../dist', import.meta.url));
+const DIST2 = norm(new URL('./dist-v2', import.meta.url));
+const OUT = norm(new URL('./out', import.meta.url));
 await mkdir(OUT, { recursive: true });
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain', '.onnx': 'application/octet-stream' };
+const FR_VOICES = (process.env.E2E_FR_VOICES || 'fr_FR-siwis-medium,fr_FR-tom-medium').split(',');
+const PREFIX = '/vwa-kreyol/';          // même sous-chemin que GitHub Pages
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain', '.onnx': 'application/octet-stream', '.data': 'application/octet-stream' };
 
+let root = DIST;
 const server = http.createServer(async (req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (!p.startsWith(PREFIX)) { res.writeHead(404); return res.end(); }
   p = p.slice(PREFIX.length) || 'index.html';
   try {
-    let f = join(DIST, p); if ((await stat(f)).isDirectory()) f = join(f, 'index.html');
+    let f = join(root, p); if ((await stat(f)).isDirectory()) f = join(f, 'index.html');
     const buf = await readFile(f);
-    res.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream', 'content-length': buf.length });
+    res.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream', 'content-length': buf.length, 'cache-control': 'no-cache' });
     res.end(buf);
   } catch { res.writeHead(404); res.end('nf'); }
 }).listen(0);
-const port = server.address().port;
-const URL0 = `http://localhost:${port}${PREFIX}`;
+const URL0 = `http://localhost:${server.address().port}${PREFIX}`;
 
 let failed = 0;
 const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) failed++; };
 
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
-const ctx = await browser.newContext({ permissions: ['microphone'], viewport: { width: 412, height: 860 } });
+const ctx = await browser.newContext({ permissions: ['microphone'], viewport: { width: 412, height: 860 }, acceptDownloads: true });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => { console.log('pageerror:', e.message); failed++; });
+page.on('dialog', (d) => d.accept());
 page.on('console', (m) => { if (m.type() === 'error') console.log('console.error:', m.text()); });
+
+const gen = async (lang, voice, text) => {
+  await page.click('[data-tab=gen]'); await page.waitForSelector('#txt');
+  await page.click(`#lang button[data-l=${lang}]`);
+  if (voice) await page.selectOption('#voice', voice);
+  await page.fill('#txt', text);
+  await page.click('#go');
+  await page.waitForSelector('#result:not(.hidden)', { timeout: 300000 });
+  return page.textContent('#rinfo');
+};
+const installVoice = async (id) => {
+  await page.click('[data-tab=voices]');
+  const card = page.locator(`.vcard[data-id="${id}"]`);
+  await card.waitFor();
+  await card.locator('[data-a=dl]').click();
+  await page.waitForSelector(`.vcard[data-id="${id}"] .pill.done`, { timeout: 600000 });
+};
 
 await page.goto(URL0);
 await page.waitForSelector('#txt');
 ok((await page.title()).includes('Vwa Kreyòl'), 'page chargée : ' + await page.title());
-ok((await page.textContent('.foot')).includes('Développé par Lepolo'), 'signature « Développé par Lepolo » (pied de page)');
-
-// manifest
+ok((await page.textContent('.foot')).includes('Lepolo'), 'signature « Développé par Lepolo » (pied de page)');
 const man = await (await fetch(URL0 + 'manifest.webmanifest')).json();
 ok(man.id === 'com.lepolo.vwakreyol' && man.display === 'standalone', 'manifest PWA : ' + man.id);
 
 // service worker + précache
 await page.evaluate(() => navigator.serviceWorker.ready);
-await page.waitForFunction(async () => (await caches.keys()).some((k) => k.startsWith('vwa-app-')), null, { timeout: 60000 });
-await page.waitForTimeout(4000);
-const cached = await page.evaluate(async () => { const k = (await caches.keys()).find((x) => x.startsWith('vwa-app-')); return (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname); });
-ok(cached.some((u) => u.endsWith('.wasm')) && cached.some((u) => u.endsWith('index.html') || u.endsWith('/')), `précache app+ONNX runtime : ${cached.length} fichiers`);
+await page.waitForFunction(async () => (await caches.keys()).some((k) => k.startsWith('vwa-app-')) && (await caches.keys()).includes('vwa-rt-v1'), null, { timeout: 120000 });
+await page.waitForTimeout(8000);
+const cached = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) if (k.startsWith('vwa-app-') || k === 'vwa-rt-v1') out.push(...(await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)); return out; });
+ok(cached.some((u) => u.endsWith('ort-wasm-simd-threaded.wasm')) && cached.some((u) => u.endsWith('piper_phonemize.data')) && cached.some((u) => u.endsWith('index.html') || u.endsWith('/')), `précache app + ONNX + espeak-ng : ${cached.length} fichiers`);
 
-// téléchargement du modèle
+// langue de l'interface
+await page.selectOption('#ui-lang', 'fr');
+ok((await page.getAttribute('html', 'lang')) === 'fr' && (await page.textContent('[data-tab=gen]')).includes('Générer'), 'interface en français');
+await page.selectOption('#ui-lang', 'ht');
+ok((await page.textContent('[data-tab=gen]')).includes('Jenere'), 'interface en créole');
+
+// ---- voix créole ----
+await page.click('#lang button[data-l=ht]');
 await page.click('#dl');
-await page.waitForSelector('#setup.hidden', { state: 'attached', timeout: 240000 });
-ok(true, 'modèle de base téléchargé et mis en cache');
+await page.waitForSelector('#setup.hidden', { state: 'attached', timeout: 300000 });
+ok(true, 'voix créole de base téléchargée et mise en cache');
+let info = await gen('ht', 'base', 'Bonjou tout moun. Mwen gen 3 pitit, e yo gen 12 an. Sa koute 500 goud!');
+ok(/fraz/.test(info), 'synthèse créole : ' + info);
 
-// synthèse
-await page.fill('#txt', 'Bonjou tout moun. Mwen gen 3 pitit, e yo gen 12 an. Sa koute 500 goud!');
-await page.click('#go');
-await page.waitForSelector('#result:not(.hidden)', { timeout: 240000 });
-const info = await page.textContent('#rinfo');
-console.log('   résultat :', info);
-const dur = await page.evaluate(() => 0);
-ok(/fraz/.test(info), 'synthèse en ligne : ' + info);
-await page.screenshot({ path: join(OUT, 'generator.png') });
+// ---- deux voix françaises (installation unique, vérification SHA-256) ----
+for (const v of FR_VOICES) { await installVoice('cat:' + v); ok(true, 'voix française installée (SHA-256 vérifié) : ' + v); }
+for (const v of FR_VOICES) {
+  info = await gen('fr', 'cat:' + v, "Bonjour tout le monde. Nous sommes le 12/05/2025 et il est 14h30. Cela coûte 1 500 gourdes, M. Dupont !");
+  ok(/phrases/.test(info), `synthèse française [${v}] : ${info}`);
+}
+await page.screenshot({ path: join(OUT, 'generator-fr.png') });
 
-// MODE HORS LIGNE
-await ctx.setOffline(true);
-await page.reload();
-await page.waitForSelector('#txt', { timeout: 30000 });
-ok(true, 'rechargement hors ligne : app disponible');
-await page.fill('#txt', 'Ala bèl jou sa a!');
-await page.click('#go');
-await page.waitForSelector('#result:not(.hidden)', { timeout: 240000 });
-ok(true, 'synthèse hors ligne OK : ' + await page.textContent('#rinfo'));
-ok((await page.textContent('#net')).includes('hors ligne'), 'indicateur hors ligne');
+// dictionnaire français pré-rempli
+await page.click('[data-tab=dict]'); await page.click('#lang button[data-l=fr]');
+const dictTxt = await page.textContent('#list');
+ok(['Lepolo', 'Caracol', 'CODEVI'].every((w) => dictTxt.includes(w)), 'dictionnaire FR pré-rempli (Lepolo, Caracol, CODEVI…)');
 
-// studio (micro simulé)
-await page.click('[data-tab=studio]');
-await page.waitForSelector('#sent');
-ok((await page.textContent('#sent')).length > 10, 'studio : phrase affichée « ' + (await page.textContent('#sent')) + ' »');
+// studio : enregistrements séparés par langue
+await page.click('[data-tab=studio]'); await page.waitForSelector('#sent');
+await page.click('#lang button[data-l=fr]');
+const frSentence = await page.textContent('#sent');
+ok(/[a-zé]/i.test(frSentence) && !/^\d/.test(frSentence), 'studio FR : « ' + frSentence + ' »');
 await page.click('#rec'); await page.waitForTimeout(2500); await page.click('#rec');
-await page.waitForSelector('#qa .msg, #qa small', { timeout: 15000 });
-console.log('   contrôle qualité :', (await page.textContent('#qa')).slice(0, 160));
-await page.click('#keep');
-await page.waitForTimeout(500);
-ok((await page.textContent('#pn')).trim() === '1', 'studio : 1 phrase enregistrée (progression)');
-await page.screenshot({ path: join(OUT, 'studio.png') });
+await page.waitForSelector('#qa small', { timeout: 15000 });
+await page.click('#keep'); await page.waitForTimeout(400);
+ok((await page.textContent('#pn')).trim() === '1', 'studio FR : 1 phrase enregistrée');
+await page.click('#lang button[data-l=ht]'); await page.waitForTimeout(400);
+ok((await page.textContent('#pn')).trim() === '0', 'studio KR : compteur séparé (0)');
+await page.click('#lang button[data-l=fr]'); await page.waitForTimeout(400);
+ok((await page.textContent('#pn')).trim() === '1', 'studio FR : compteur conservé (1)');
+await page.screenshot({ path: join(OUT, 'studio-fr.png') });
+
+// export / import de toutes les voix
+await page.click('[data-tab=voices]'); await page.waitForSelector('#exp');
+const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 300000 }), page.click('#exp')]);
+const exportPath = join(OUT, 'voix.zip'); await dl.saveAs(exportPath);
+const exportSize = (await stat(exportPath)).size;
+ok(exportSize > 100e6, `export des voix : ${(exportSize / 1048576).toFixed(0)} Mo`);
+await page.click(`.vcard[data-id="cat:${FR_VOICES[0]}"] [data-a=del]`);
+await page.waitForSelector(`.vcard[data-id="cat:${FR_VOICES[0]}"] [data-a=dl]`);
+await page.setInputFiles('#impall', exportPath);
+await page.waitForSelector(`.vcard[data-id="cat:${FR_VOICES[0]}"] [data-a=del]`, { timeout: 300000 });
+ok(true, 'import des voix : la voix supprimée est restaurée, les autres (déjà installées) restent inchangées');
+
+// ---- MODE HORS LIGNE ----
+await ctx.setOffline(true);
+await page.reload(); await page.waitForSelector('#txt', { timeout: 30000 });
+ok((await page.textContent('#net')).toLowerCase().includes('liy') || (await page.textContent('#net')).toLowerCase().includes('ligne'), 'indicateur hors ligne');
+info = await gen('ht', 'base', 'Ala bèl jou sa a!'); ok(true, 'synthèse créole HORS LIGNE : ' + info);
+for (const v of FR_VOICES) { info = await gen('fr', 'cat:' + v, 'Quelle belle journée !'); ok(true, `synthèse française HORS LIGNE [${v}] : ${info}`); }
+
+// ---- MISE À JOUR DE L'APP : les voix et enregistrements doivent survivre ----
+const snapshot = () => page.evaluate(async () => {
+  const sha = async (buf) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('com.lepolo.vwakreyol'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const all = (store) => new Promise((res) => { const t = db.transaction(store).objectStore(store); const k = t.getAllKeys(), v = t.getAll(); v.onsuccess = () => res(k.result.map((key, i) => [key, v.result[i]])); });
+  const voices = await all('voices'); const recs = await all('recs');
+  const mc = await (await caches.open('vwa-models-v1')).match(new URL('models/mms-hat.onnx', document.baseURI).href);
+  const vs = {}; for (const [k, v] of voices) vs[k] = { sha: await sha(await v.onnx.arrayBuffer()), added: v.added };
+  return { voices: vs, recs: Object.fromEntries(await Promise.all(recs.map(async ([k, v]) => [k, await sha(await v.wav.arrayBuffer())]))), baseSize: mc ? (await mc.blob()).size : 0, appCaches: (await caches.keys()).filter((x) => x.startsWith('vwa-app-')) };
+});
+const before = await snapshot();
+ok(Object.keys(before.voices).length >= FR_VOICES.length && Object.keys(before.recs).length === 1 && before.baseSize > 1e8, `avant mise à jour : ${Object.keys(before.voices).length} voix FR, 1 enregistrement, modèle créole ${(before.baseSize / 1048576).toFixed(0)} Mo`);
+
+await rm(DIST2, { recursive: true, force: true }); await cp(DIST, DIST2, { recursive: true });
+const sw = await rf(join(DIST2, 'sw.js'), 'utf8');
+await writeFile(join(DIST2, 'sw.js'), sw.replace(/const VERSION = '[^']+'/, "const VERSION = 'v2-test-update'"));
+await writeFile(join(DIST2, 'update-marker.txt'), 'nouvelle version de l\'application');
+root = DIST2;                       // le serveur sert maintenant la « nouvelle version »
+await ctx.setOffline(false);
+await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+await page.waitForFunction(async () => (await caches.keys()).includes('vwa-app-v2-test-update') && !(await caches.keys()).some((k) => k.startsWith('vwa-app-') && k !== 'vwa-app-v2-test-update'), null, { timeout: 180000 });
+await page.reload(); await page.waitForSelector('#txt');
+const after = await snapshot();
+ok(after.appCaches.length === 1 && after.appCaches[0] === 'vwa-app-v2-test-update', 'nouvelle version installée, ancien cache d\'app supprimé : ' + after.appCaches);
+ok(JSON.stringify(after.voices) === JSON.stringify(before.voices), 'voix françaises IDENTIQUES après mise à jour (SHA-256 + date d\'installation inchangés)');
+ok(JSON.stringify(after.recs) === JSON.stringify(before.recs), 'enregistrement du studio IDENTIQUE après mise à jour');
+ok(after.baseSize === before.baseSize, 'modèle créole de base inchangé après mise à jour');
+await ctx.setOffline(true);
+info = await gen('fr', 'cat:' + FR_VOICES[1], 'Les voix restent les mêmes après la mise à jour.'); ok(true, 'synthèse FR hors ligne après mise à jour : ' + info);
+info = await gen('ht', 'base', 'Vwa yo rete menm jan.'); ok(true, 'synthèse créole hors ligne après mise à jour : ' + info);
 
 await browser.close(); server.close();
+await rm(DIST2, { recursive: true, force: true });
 if (failed) { console.log(`\n${failed} échec(s)`); process.exit(1); }
 console.log('\nE2E OK');

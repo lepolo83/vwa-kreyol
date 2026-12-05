@@ -1,7 +1,9 @@
 // Moteur de synthèse vocale 100 % local : MMS-TTS créole haïtien (VITS/ONNX) + voix Piper importées.
 import { dbGet, dbSet, dbDel, dbEntries } from './db.js';
-import { creoleToPiperIds } from './lib/g2p.js';
+import { creoleToPiperIds, phonemesToIds } from './lib/g2p.js';
 import { normalizeText, splitSentences } from './lib/normalize.js';
+import { normalizeFrench } from './lib/normalize_fr.js';
+import { espeakPhonemes } from './phonemize.js';
 import { applyDictionary } from './lib/pronounce.js';
 import { concatFloat } from './lib/wav.js';
 import { baseUrl } from './lib/util.js';
@@ -64,10 +66,10 @@ export async function removeBaseModel() {
 // ---------- voix personnalisées (IndexedDB) ----------
 export async function listCustomVoices() {
   const entries = await dbEntries('voices');
-  return entries.map(([id, v]) => ({ id, name: v.name, sampleRate: v.config?.audio?.sample_rate || 22050, size: v.onnx?.size || 0, added: v.added }));
+  return entries.filter(([id]) => !id.startsWith('cat:')).map(([id, v]) => ({ id, lang: v.lang || 'ht', name: v.name, sampleRate: v.config?.audio?.sample_rate || 22050, size: v.onnx?.size || 0, added: v.added }));
 }
 
-export async function importCustomVoice(name, onnxFile, jsonFile) {
+export async function importCustomVoice(name, onnxFile, jsonFile, lang) {
   if (!onnxFile || !jsonFile) throw new Error('Il faut les deux fichiers : .onnx ET .onnx.json');
   const config = JSON.parse(await jsonFile.text());
   if (!config.phoneme_id_map) throw new Error('Le fichier .onnx.json ne contient pas phoneme_id_map');
@@ -78,11 +80,15 @@ export async function importCustomVoice(name, onnxFile, jsonFile) {
   const s = await o.InferenceSession.create(buf.slice(0), { executionProviders: ['wasm'] });
   const inputs = s.inputNames;
   if (!inputs.includes('input')) throw new Error('Ce modèle ne ressemble pas à une voix Piper (entrée « input » absente).');
-  await dbSet('voices', id, { name: name || onnxFile.name.replace(/\.onnx$/, ''), onnx: new Blob([buf]), config, added: Date.now() });
+  const marker = config.vwa_kreyol || {};
+  const l = lang || marker.lang || (config.espeak?.voice?.startsWith('fr') && marker.g2p !== 'ht-v1' ? 'fr' : 'ht');
+  const phonemizer = l === 'fr' ? 'espeak' : 'ht-rules';
+  await dbSet('voices', id, { name: name || onnxFile.name.replace(/\.onnx$/, ''), lang: l, kind: 'custom', phonemizer, onnx: new Blob([buf]), config, added: Date.now() });
   return id;
 }
 
 export async function removeCustomVoice(id) { await dbDel('voices', id); sessions.delete(id); }
+export function dropSession(id) { sessions.delete(id); }
 
 // ---------- sessions ----------
 const sessions = new Map();
@@ -110,13 +116,16 @@ export async function getSession(voiceId) {
     if (!r) throw new Error('MODEL_MISSING');
     const buf = await r.arrayBuffer();
     const session = await o.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
-    entry = { kind: 'mms', session, tokens: await parseTokens(), sampleRate: BASE_MODEL.sampleRate };
+    entry = { kind: 'mms', lang: 'ht', session, tokens: await parseTokens(), sampleRate: BASE_MODEL.sampleRate };
   } else {
     const v = await dbGet('voices', voiceId);
     if (!v) throw new Error('Voix introuvable');
     const session = await o.InferenceSession.create(await v.onnx.arrayBuffer(), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
     const inf = v.config.inference || {};
-    entry = { kind: 'piper', session, config: v.config, sampleRate: v.config.audio?.sample_rate || 22050, defaults: { noise: inf.noise_scale ?? 0.667, length: inf.length_scale ?? 1, noiseW: inf.noise_w ?? 0.8 } };
+    const lang = v.lang || 'ht';
+    entry = { kind: 'piper', lang, phonemizer: v.phonemizer || (lang === 'fr' ? 'espeak' : 'ht-rules'), espeak: v.config.espeak?.voice || 'fr', session, config: v.config,
+      sampleRate: v.config.audio?.sample_rate || 22050, speakers: v.config.num_speakers || 1,
+      defaults: { noise: inf.noise_scale ?? 0.667, length: inf.length_scale ?? 1, noiseW: inf.noise_w ?? 0.8 } };
   }
   sessions.set(voiceId, entry);
   return entry;
@@ -135,7 +144,7 @@ function mmsIds(text, tokens) {
 const i64 = (arr) => BigInt64Array.from(arr.map((x) => BigInt(x)));
 
 // Synthétise UNE phrase déjà normalisée -> Float32Array
-export async function synthSentence(voiceId, text, { speed = 1, expressivity = 0.5 } = {}) {
+export async function synthSentence(voiceId, text, { speed = 1, expressivity = 0.5, speaker = 0, phonemes = null } = {}) {
   const o = await loadOrt();
   const v = await getSession(voiceId);
   const lengthScale = 1 / Math.max(0.4, speed);
@@ -155,14 +164,18 @@ export async function synthSentence(voiceId, text, { speed = 1, expressivity = 0
     const res = await v.session.run(feeds);
     out = res[v.session.outputNames[0]];
   } else {
-    const ids = creoleToPiperIds(text, v.config.phoneme_id_map);
+    let ids;
+    if (v.phonemizer === 'espeak') {
+      const ph = phonemes || (await espeakPhonemes([text], v.espeak))[0];
+      ids = phonemesToIds(ph, v.config.phoneme_id_map, v.config.vowel_clusters || []);
+    } else ids = creoleToPiperIds(text, v.config.phoneme_id_map);
     if (ids.length < 4) return new Float32Array(0);
     const feeds = {
       input: new o.Tensor('int64', i64(ids), [1, ids.length]),
       input_lengths: new o.Tensor('int64', i64([ids.length]), [1]),
-      scales: new o.Tensor('float32', Float32Array.of(0.2 + expressivity * 0.9 * (v.defaults.noise / 0.667), v.defaults.length * lengthScale, 0.3 + expressivity * 1.0), [3]),
+      scales: new o.Tensor('float32', Float32Array.of((0.2 + expressivity * 0.9) * (v.defaults.noise / 0.667), v.defaults.length * lengthScale, (0.3 + expressivity) * (v.defaults.noiseW / 0.8)), [3]),
     };
-    if (v.session.inputNames.includes('sid')) feeds.sid = new o.Tensor('int64', i64([0]), [1]);
+    if (v.session.inputNames.includes('sid')) feeds.sid = new o.Tensor('int64', i64([Math.max(0, Math.min(speaker, v.speakers - 1))]), [1]);
     for (const name of Object.keys(feeds)) if (!v.session.inputNames.includes(name)) delete feeds[name];
     const res = await v.session.run(feeds);
     out = res[v.session.outputNames[0]];
@@ -174,26 +187,27 @@ export async function synthSentence(voiceId, text, { speed = 1, expressivity = 0
   return f;
 }
 
-// Pipeline complet : dictionnaire -> normalisation -> phrases -> synthèse -> assemblage avec pauses.
-export async function generate(text, { voiceId = 'base', speed = 1, expressivity = 0.5, pause = 0.4, dictionary = [], onProgress, signal } = {}) {
+// Pipeline complet : dictionnaire -> normalisation (selon la langue de la voix) -> phrases -> synthèse -> pauses.
+export async function generate(text, { voiceId = 'base', speed = 1, expressivity = 0.5, pause = 0.4, speaker = 0, dictionary = [], onProgress, signal } = {}) {
   const v = await getSession(voiceId);
-  const prepared = normalizeText(applyDictionary(text, dictionary));
+  const prepared = (v.lang === 'fr' ? normalizeFrench : normalizeText)(applyDictionary(text, dictionary));
   const sentences = splitSentences(prepared);
   if (!sentences.length) throw new Error('Pa gen tèks pou li. / Aucun texte à lire.');
   const chunks = [];
   const sr = v.sampleRate;
   const gap = new Float32Array(Math.round(pause * sr));
+  // phonémisation espeak-ng en un seul lot (une seule instance WASM)
+  const phon = v.kind === 'piper' && v.phonemizer === 'espeak' ? await espeakPhonemes(sentences, v.espeak) : null;
   for (let i = 0; i < sentences.length; i++) {
     if (signal?.aborted) throw new DOMException('Annulé', 'AbortError');
     onProgress?.(i, sentences.length, sentences[i]);
-    // laisser respirer l'interface (WASM mono-thread)
-    await new Promise((r) => setTimeout(r, 0));
-    const audio = await synthSentence(voiceId, sentences[i], { speed, expressivity });
+    await new Promise((r) => setTimeout(r, 0));   // laisser respirer l'interface (WASM mono-thread)
+    const audio = await synthSentence(voiceId, sentences[i], { speed, expressivity, speaker, phonemes: phon?.[i] });
     chunks.push(audio);
     if (i < sentences.length - 1) chunks.push(gap);
   }
   onProgress?.(sentences.length, sentences.length, '');
-  return { samples: concatFloat(chunks), sampleRate: sr, sentences };
+  return { samples: concatFloat(chunks), sampleRate: sr, sentences, lang: v.lang };
 }
 
 // Texte de test rapide (sans dictionnaire) pour le bouton « Tande »

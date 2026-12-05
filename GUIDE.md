@@ -1,98 +1,169 @@
-# Gid pou Vwa Kreyòl · Guide Vwa Kreyòl
+# Gid Vwa Kreyòl (Kreyòl)
 
-Gid sa a fèt pou yon moun ki travay ak **telefòn li**, san jagon teknik. Chak etap gen **kreyòl** anvan, epi **fransè** anba.
-*Ce guide est pensé pour travailler depuis un téléphone, sans jargon. Chaque étape est en créole puis en français.*
+Gid sa a fèt pou yon moun ki travay ak **telefòn li**, san jagon teknik. Vèsyon an **fransè** anba (pi ba nan paj sa a).
 
----
+## 1. Enstale aplikasyon an
 
-## 1. Enstale aplikasyon an · Installer l'application
+Louvri lyen aplikasyon an nan **Chrome** (Android) oswa **Edge/Chrome** (Windows).
+- **Android**: menu a (3 pwen) → **Enstale aplikasyon** (oswa **Ajoute sou ekran dakèy**).
+- **Windows**: klike ikòn **Enstale** bò adrès la, oswa bouton **Enstale** anlè nan aplikasyon an. Pa gen dwa administratè ki nesesè.
 
-**Kreyòl.** Louvri lyen aplikasyon an nan Chrome (Android) oswa Edge/Chrome (Windows).
-Sou Android: klike sou menu a (3 pwen) → **Enstale aplikasyon** (oswa **Ajoute sou ekran dakèy**).
-Sou Windows: klike ikòn **Enstale** nan bò adrès la (oswa bouton **Enstale** anlè nan aplikasyon an). Pa gen dwa administratè ki nesesè.
+Anlè a dwat, ou ka chwazi lang aplikasyon an: **Kreyòl** oswa **Français**.
 
-**Français.** Ouvrez le lien de l'app dans Chrome (Android) ou Edge/Chrome (Windows). Android : menu (3 points) → *Installer l'application*. Windows : icône *Installer* dans la barre d'adresse ou bouton *Enstale* en haut de l'app. Aucun droit administrateur requis.
+## 2. Premye lansman: telechaje yon vwa
 
-## 2. Premye lansman · Premier lancement
+Ale nan **Jenere**. Chwazi lang lan (**Kreyòl** oswa **Français**). Si pa gen vwa pou lang lan, aplikasyon an ofri w telechaje youn (≈ 60–110 Mo). Sèvi ak **Wi-Fi**.
+Chak vwa telechaje **yon sèl fwa**. Apre sa, tout bagay mache **san entènèt** (menm nan mòd avyon).
 
-**Kreyòl.** Ale nan onglè **Jenere**. Klike **Telechaje vwa a**. Li gen ≈ 110 Mo, kidonk sèvi ak Wi-Fi. Fè sa **yon sèl fwa**. Apre sa, aplikasyon an mache **san entènèt** (mòd avyon pa gen pwoblèm).
+## 3. Jenere yon vwa òf
 
-**Français.** Onglet *Jenere* → *Telechaje vwa a* (≈ 110 Mo, une seule fois, de préférence en Wi-Fi). Ensuite tout marche hors ligne, même en mode avion.
+1. Kole oswa ekri tèks ou a.
+2. Chwazi **lang**, epi **vwa** a. (Gen vwa ki gen plizyè moun k ap pale: chwazi youn.)
+3. Ajiste vitès, ekspresivite ak poz ant fraz yo.
+4. Klike **Jenere vwa a**, tann, epi **Tande**.
+5. Telechaje an **WAV** (pi bon kalite) oswa **MP3** (pi lejè).
 
-## 3. Jenere yon vwa òf · Générer une voix off
+Chif yo, dat, lè, lajan (goud, dola, ewo), siy ak emoji yo trete otomatikman, nan chak lang.
 
-1. Kole oswa ekri tèks ou a. *Collez ou écrivez votre texte.*
-2. Chwazi vwa a, vitès la, ekspresivite a ak poz ant fraz yo. *Réglez voix, vitesse, expressivité, pause.*
-3. Klike **Jenere vwa a**. Tann. *Attendez la fin.*
-4. **Tande** l, epi telechaje an **WAV** (pi bon kalite) oswa **MP3** (pi lejè). *Écoutez, puis exportez en WAV ou MP3.*
+## 4. Jere vwa yo (onglè « Vwa yo »)
 
-Chif yo (1, 2, 3 …), dat, lajan (goud, dola) ak emoji yo trete otomatikman.
-*Les nombres, dates, montants et emojis sont gérés automatiquement.*
+- Ou wè vwa yo pa lang (**Kreyòl**, **Français**). Chak vwa montre gwosè l, **lisans li** ak yon bouton **Tande yon egzanp**.
+- **Telechaje** yon vwa yon sèl fwa. L ap verifye li (anprent SHA-256) epi l sove l sou aparèy ou a.
+- 🔒 **Vwa yo fiks**: yon vwa ou enstale pa janm chanje. Pa gen mizajou otomatik. Mizajou aplikasyon an pa touche vwa yo ni anrejistreman ou yo.
+- **Efase** yon vwa si ou vle libere plas.
+- **Pase vwa yo ant telefòn ak PC san entènèt**: bouton **Ekspòte tout vwa yo** fè yon sèl fichye. Sou lòt aparèy la, itilize **Enpòte yon fichye vwa**.
+- Vwa ou menm (apre Colab) make **Vwa mwen**.
 
-## 4. Aprann pwononsyasyon · Dictionnaire de prononciation
+## 5. Aprann pwononsyasyon
 
-**Kreyòl.** Si aplikasyon an pa di yon mo byen, ale nan **Pwononsyasyon**. Ekri mo a jan l ekri, epi jan w vle tande l. Klike **Tande** pou teste. Klike **Ajoute**. Depi lè sa a, li aplike otomatikman.
+Si yon mo pa byen di: ale nan **Pwononsyasyon**, chwazi lang lan, ekri mo a jan l ekri, epi jan w vle tande l. Klike **Tande** pou teste, epi **Ajoute**. Chak lang gen pwòp lis li. Ou ka ekspòte/enpòte l an JSON.
 
-**Français.** Si un mot est mal prononcé : onglet *Pwononsyasyon* → mot écrit + façon de le dire → *Tande* pour tester → *Ajoute*. Import/export JSON possible.
+## 6. Anrejistre pwòp vwa ou (Estidyo)
 
-## 5. Anrejistre pwòp vwa ou · Enregistrer votre voix (Estidyo)
+1. Ale nan **Estidyo**. Chwazi **lang sesyon an** (Kreyòl oswa Français). Chak lang gen pwòp anrejistreman, kontè ak ekspòtasyon.
+2. Chwazi yon kote trankil (pa gen van, frijidè, eko). Kenbe telefòn lan ≈ 15 cm de bouch ou, **menm distans chak fwa**.
+3. Li fraz la nan tèt ou, klike **Anrejistre**, li l klè ak vwa natirèl, epi klike **Rete**.
+4. Gade mesaj kalite a. Si li **rouj**, klike **Refè**. Si li bon, klike **Pwochen**.
+5. Objektif: **1 500 fraz** ≈ **1 è 30** pa lang. Ou ka rete epi kontinye pita: tout bagay sove sou telefòn lan.
+6. Fè sesyon kout (20–30 minit), bwè dlo, menm ton chak fwa.
 
-**Kreyòl.**
-1. Ale nan **Estidyo**. Chwazi yon kote trankil (pa gen van, pa gen frijidè, pa gen eko).
-2. Kenbe telefòn lan ≈ 15 cm de bouch ou, **menm distans chak fwa**.
-3. Li fraz la nan tèt ou, apre klike **Anrejistre**, li l klè ak vwa natirèl, epi klike **Rete**.
-4. Gade mesaj kalite a. Si li di rouj, klike **Refè**. Si li bon, klike **Pwochen**.
-5. Objektif: **1 500 fraz** ≈ **1 è 30**. Ou ka rete epi kontinye pita, tout bagay sove sou telefòn lan.
-6. Fè sesyon kout (20–30 minit), bwè dlo, repoze w. Menm ton, menm vwa.
+Ou ka ajoute pwòp tèks ou (kole l, l ap dekoupe an fraz).
 
-**Français.**
-1. Onglet *Estidyo*, pièce calme (ni ventilateur ni écho).
-2. Micro à ≈ 15 cm, toujours à la même distance.
-3. Lisez la phrase en silence, appuyez sur *Anrejistre*, lisez clairement, *Rete*.
-4. Lisez le contrôle qualité : rouge = refaire (bruit, saturation, trop court/long) ; vert = *Pwochen*.
-5. Objectif : 1 500 phrases ≈ 1 h 30. Vous pouvez arrêter et reprendre (tout est sauvegardé dans l'app).
-6. Séances de 20–30 minutes, même ton, voix naturelle. Les silences au début et à la fin sont coupés automatiquement.
+## 7. Ekspòte anrejistreman yo
 
-Ou ka tou ajoute pwòp tèks ou (kole yon tèks, li dekoupe l an fraz).
-*Vous pouvez aussi ajouter vos propres textes (collés puis découpés en phrases).*
+Anba **Estidyo**: chwazi konbyen fraz pa pati (250 se bon), klike **Prepare pati yo**, epi telechaje chak ZIP. Fichye yo gen non lang lan (`ht` oswa `fr`).
 
-## 6. Ekspòte anrejistreman yo · Exporter les enregistrements
-
-**Kreyòl.** Anba **Estidyo**: chwazi konbyen fraz pa pati (250 se bon), klike **Prepare pati yo**, epi telechaje chak ZIP. Sove yo nan Google Drive oswa kenbe yo sou telefòn lan.
-
-**Français.** En bas du Studio : choisir le nombre de phrases par partie (250 recommandé) → *Prepare pati yo* → télécharger chaque ZIP (format LJSpeech : `wavs/` + `metadata.csv`).
-
-## 7. Antrene vwa ou (yon sèl fwa, sou Colab) · Entraîner votre voix (une seule fois, sur Colab)
+## 8. Antrene vwa ou sou Colab (yon sèl fwa)
 
 Ou bezwen yon kont Google (gratis).
-*Il faut un compte Google (gratuit).*
-
 1. Louvri notebook la: [**Open in Colab**](https://colab.research.google.com/github/lepolo83/vwa-kreyol/blob/main/training/entrainer_ma_voix.ipynb).
-2. Nan meni a: **Runtime → Change runtime type → T4 GPU** (oswa GPU ki disponib la). *Menu Exécution → Modifier le type d'exécution → GPU.*
-3. Kouri selil yo **youn apre lòt** (bouton ▶️ sou gòch chak selil), nan lòd.
-4. Lè notebook mande, **otorize Google Drive** (sa a sove pwogrè a si Colab koupe). *Autorisez Drive : la progression est sauvegardée.*
-5. Lè li mande, **telechaje ZIP yo** ou te ekspòte nan Estidyo. *Téléversez vos ZIP.*
-6. Tann antrènman an (kèk èdtan; li sove pa tèt li). Si Colab koupe, **relanse menm selil yo** : li kontinye kote li te rete. *Si Colab se coupe, relancez les mêmes cellules : reprise automatique.*
-7. Nan fen, notebook la ba w de fichye: **`.onnx`** ak **`.onnx.json`** (nan Drive ou, dosye `VwaKreyol/export`).
+2. Menu **Runtime → Change runtime type → GPU**.
+3. Nan selil « Lang » la, chwazi **ht** (kreyòl) oswa **fr** (fransè).
+4. Kouri selil yo **youn apre lòt** (▶️). Otorize Google Drive: li sove pwogrè a.
+5. Mete ZIP yo nan Drive (dosye `VwaKreyol/zips`) oswa telechaje yo lè notebook mande.
+6. Tann antrènman an. Si Colab koupe, **relanse menm selil yo**: li kontinye kote li te rete.
+7. Nan fen: fichye **.onnx** ak **.onnx.json**, ak non lang ak dat (`vwa-ht-2026-12-05.onnx`).
 
-## 8. Enpòte vwa ou nan aplikasyon an · Importer votre voix
+## 9. Enpòte vwa ou
 
-**Kreyòl.** Telechaje de fichye yo sou telefòn lan. Nan aplikasyon an: **Vwa mwen → Enpòte vwa mwen**, chwazi `.onnx` ak `.onnx.json` (ansanm). Apre sa, nan **Jenere**, chwazi vwa ou nan lis **Vwa**. L ap mache **san entènèt**.
+**Vwa yo → Enpòte vwa mwen** → chwazi `.onnx` ak `.onnx.json` ansanm → chwazi lang lan → enpòte. Apre sa chwazi l nan **Jenere**. L ap mache san entènèt.
 
-**Français.** Téléchargez les deux fichiers depuis Drive. *Vwa mwen → Enpòte vwa mwen* → sélectionnez `.onnx` et `.onnx.json`. Choisissez ensuite votre voix dans *Jenere*. Fonctionne hors ligne.
+## Pwoblèm komen
 
----
+- **Mikwo pa mache**: otorize mikwo a (kadna bò adrès la).
+- **Telechajman koupe**: eseye ankò ak Wi-Fi. Vwa a pa anrejistre si l pa konplè oswa si anprent li pa bon.
+- **Jenerasyon an dousman sou telefòn**: tèks long pran plis tan. Dekoupe l.
+- **Mo ki mal pwononse**: sèvi ak **Pwononsyasyon**.
+- **Efase tout**: **Plis → A pwopo → Efase tout done yo**.
 
-## Pwoblèm komen · Problèmes courants
+## Lisans
 
-- **Mikwo pa mache / Micro refusé** : otorize mikwo a nan paramèt navigatè a (kadna bò adrès la). *Autorisez le micro (cadenas près de l'adresse).*
-- **Telechajman vwa a koupe** : kenbe Wi-Fi a, eseye ankò. *Réessayez en Wi-Fi.*
-- **Jenerasyon lan dousman sou telefòn** : tèks long = pi long. Dekoupe an plizyè pati. *Un long texte prend du temps ; découpez-le.*
-- **Mo ki mal pwononse** : sèvi ak onglè **Pwononsyasyon**. *Utilisez le dictionnaire.*
-- **Efase tout** : **Plis → A pwopo → Efase tout done yo**. *Effacer toutes les données.*
+Vwa kreyòl la (Meta MMS) se **CC-BY-NC 4.0**: **pa pou itilizasyon komèsyal**. Vwa fransè yo gen chak lisans pa yo (afiche nan « Vwa yo »). Tcheke l anvan w itilize yon vwa nan yon pwojè komèsyal.
 
-## Lisans · Licence
+Developpé pa **Lepolo**.
 
-Vwa debaz la (Meta MMS) se **CC-BY-NC 4.0** : **pa pou itilizasyon komèsyal**. *Le modèle de base est sous CC-BY-NC 4.0 : usage non commercial uniquement.*
+<!--FR-->
 
-Developpé par **Lepolo**.
+# Guide Vwa Kreyòl (Français)
+
+Ce guide est pensé pour travailler depuis un **téléphone**, sans jargon.
+
+## 1. Installer l'application
+
+Ouvrez le lien de l'app dans **Chrome** (Android) ou **Edge/Chrome** (Windows).
+- **Android** : menu (3 points) → *Installer l'application* (ou *Ajouter à l'écran d'accueil*).
+- **Windows** : icône *Installer* dans la barre d'adresse, ou bouton *Installer* en haut de l'app. Aucun droit administrateur requis.
+
+En haut à droite, choisissez la langue de l'interface : **Kreyòl** ou **Français**.
+
+## 2. Premier lancement : télécharger une voix
+
+Allez dans **Générer**. Choisissez la langue (**Kreyòl** ou **Français**). S'il n'y a pas de voix pour cette langue, l'app vous propose d'en télécharger une (≈ 60–110 Mo). Utilisez le **Wi-Fi**.
+Chaque voix se télécharge **une seule fois**. Ensuite tout marche **hors ligne**, même en mode avion.
+
+## 3. Générer une voix off
+
+1. Collez ou écrivez votre texte.
+2. Choisissez la **langue** puis la **voix**. (Certaines voix ont plusieurs locuteurs : choisissez-en un.)
+3. Réglez vitesse, expressivité et pause entre phrases.
+4. Appuyez sur **Générer la voix**, attendez, puis **Écouter**.
+5. Exportez en **WAV** (meilleure qualité) ou **MP3** (plus léger).
+
+Les nombres, dates, heures, montants (gourdes, dollars, euros), abréviations (M., Mme, Dr…), symboles et emojis sont traités automatiquement, dans chaque langue.
+
+## 4. Gérer les voix (onglet « Voix »)
+
+- Les voix sont classées par langue (**Kreyòl**, **Français**). Chaque voix indique sa taille, **sa licence** et un bouton **Écouter un exemple**.
+- **Télécharger** une voix une seule fois : l'app vérifie le fichier (empreinte SHA-256) puis le garde sur votre appareil.
+- 🔒 **Les voix sont figées** : une voix installée ne change jamais. Aucune mise à jour automatique. Les mises à jour de l'app ne touchent ni aux voix ni à vos enregistrements.
+- **Supprimer** une voix pour libérer de la place.
+- **Transférer les voix entre téléphone et PC sans internet** : *Exporter toutes les voix* crée un seul fichier ; sur l'autre appareil, *Importer un fichier de voix*.
+- Votre propre voix (après Colab) est marquée **Ma voix**.
+
+## 5. Dictionnaire de prononciation
+
+Si un mot est mal prononcé : onglet **Prononciation**, choisissez la langue, écrivez le mot tel qu'il s'écrit puis comment vous voulez l'entendre. **Écouter** pour tester, puis **Ajouter**. Chaque langue a son propre dictionnaire (import/export JSON).
+
+## 6. Enregistrer votre voix (Studio)
+
+1. Allez dans **Studio**. Choisissez la **langue de la session** (Kreyòl ou Français). Enregistrements, compteurs et exports sont séparés par langue.
+2. Pièce calme (ni ventilateur ni écho). Micro à ≈ 15 cm, **toujours à la même distance**.
+3. Lisez la phrase en silence, appuyez sur **Enregistrer**, lisez clairement avec une voix naturelle, puis **Arrêter**.
+4. Lisez le contrôle qualité : **rouge** = refaire ; vert = **Suivant**.
+5. Objectif : **1 500 phrases** ≈ **1 h 30** par langue. Vous pouvez arrêter et reprendre : tout est sauvegardé dans l'app.
+6. Séances courtes (20–30 minutes), même ton à chaque fois.
+
+Vous pouvez aussi ajouter vos propres textes (collés, puis découpés en phrases).
+
+## 7. Exporter les enregistrements
+
+En bas du **Studio** : choisissez le nombre de phrases par partie (250 recommandé), *Préparer les parties*, puis téléchargez chaque ZIP (format LJSpeech). Les fichiers portent le code de langue (`ht` ou `fr`).
+
+## 8. Entraîner votre voix sur Colab (une seule fois)
+
+Il faut un compte Google (gratuit).
+1. Ouvrez le notebook : [**Open in Colab**](https://colab.research.google.com/github/lepolo83/vwa-kreyol/blob/main/training/entrainer_ma_voix.ipynb).
+2. Menu *Exécution → Modifier le type d'exécution → GPU*.
+3. Dans la cellule « Langue », choisissez **ht** (créole) ou **fr** (français).
+4. Exécutez les cellules **dans l'ordre** (▶️). Autorisez Google Drive : la progression y est sauvegardée.
+5. Déposez vos ZIP dans Drive (dossier `VwaKreyol/zips`) ou téléversez-les quand le notebook le demande.
+6. Attendez l'entraînement. Si Colab se coupe, **relancez les mêmes cellules** : reprise automatique.
+7. À la fin : un fichier **.onnx** et un **.onnx.json**, nommés avec la langue et la date (`vwa-fr-2026-12-05.onnx`).
+
+## 9. Importer votre voix
+
+**Voix → Importer ma voix** → sélectionnez `.onnx` et `.onnx.json` ensemble → choisissez la langue → importer. Choisissez-la ensuite dans **Générer**. Elle marche hors ligne.
+
+## Problèmes courants
+
+- **Micro refusé** : autorisez le micro (cadenas près de l'adresse).
+- **Téléchargement interrompu** : réessayez en Wi-Fi. Une voix n'est enregistrée que si elle est complète et que son empreinte est correcte.
+- **Génération lente sur téléphone** : un long texte prend du temps ; découpez-le.
+- **Mot mal prononcé** : utilisez **Prononciation**.
+- **Tout effacer** : **Plus → À propos → Effacer toutes les données**.
+
+## Licences
+
+La voix créole (Meta MMS) est sous **CC-BY-NC 4.0** : **usage non commercial**. Chaque voix française a sa propre licence (affichée dans « Voix »). Vérifiez-la avant tout usage commercial.
+
+Développé par **Lepolo**.

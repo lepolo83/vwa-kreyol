@@ -11,11 +11,13 @@ const files = [];
   }
 })(dist);
 const list = files.filter((f) => f !== 'sw.js' && !f.endsWith('.map')).sort();
+const hash = (f) => createHash('sha1').update(readFileSync(join(dist, f))).digest('hex').slice(0, 16);
+const isRt = (f) => f.startsWith('ort/') || f.startsWith('phonemize/');
+const entries = [{ u: './', h: 'index', rt: false }, ...list.map((f) => ({ u: f, h: isRt(f) ? hash(f) : '', rt: isRt(f) }))];
 const h = createHash('sha1');
 for (const f of list) h.update(f).update(readFileSync(join(dist, f)));
 const version = h.digest('hex').slice(0, 10);
-const urls = ['./', ...list];
 let sw = readFileSync(join(dist, 'sw.js'), 'utf8');
-sw = sw.replace('__VERSION__', version).replace("'__PRECACHE__'", "''").replace('__FILES__', JSON.stringify(urls));
+sw = sw.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(entries));
 writeFileSync(join(dist, 'sw.js'), sw);
-console.log(`postbuild: ${list.length} fichiers en précache, version ${version}`);
+console.log(`postbuild: ${list.length} fichiers en précache (${entries.filter((e) => e.rt).length} runtime), version ${version}`);
