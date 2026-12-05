@@ -1,0 +1,77 @@
+name: Test, build & deploy (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  MODEL_URL: https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/resolve/main/hat/model.onnx
+  MODEL_SHA256: 1f6e6164dd9ad518b149853a866f2fc646e111fa742d7a25b6ac9be807127654
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+
+      - run: npm ci
+
+      - name: Tests unitaires (nombres, G2P, WAV, ZIP, corpus >= 1500)
+        run: |
+          npm test
+          python tests/test_g2p_parity.py
+
+      - name: Télécharger le modèle MMS créole haïtien (ONNX déjà converti)
+        run: |
+          mkdir -p public/models
+          curl -L --fail --retry 8 --retry-delay 5 -o public/models/mms-hat.onnx "$MODEL_URL"
+          echo "$MODEL_SHA256  public/models/mms-hat.onnx" | sha256sum -c -
+
+      - name: Test de synthèse (onnxruntime Python) sur plusieurs phrases
+        run: |
+          pip install onnxruntime numpy
+          python tests/test_synthesis.py
+
+      - name: Build PWA
+        run: npm run build
+
+      - name: Test navigateur (installation, synthèse, MODE HORS LIGNE)
+        run: |
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node tests/e2e.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-sorties
+          path: tests/out/
+          if-no-files-found: ignore
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

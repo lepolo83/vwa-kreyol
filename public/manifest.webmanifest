@@ -1,0 +1,20 @@
+{
+  "id": "com.lepolo.vwakreyol",
+  "name": "Vwa Kreyòl",
+  "short_name": "Vwa Kreyòl",
+  "description": "Jeneratè vwa òf an kreyòl ayisyen, san entènèt. Développé par Lepolo.",
+  "lang": "ht",
+  "start_url": "./#gen",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b101b",
+  "theme_color": "#0e1320",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

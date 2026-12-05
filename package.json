@@ -1,0 +1,24 @@
+{
+  "name": "vwa-kreyol",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vwa Krey\u00c3\u00b2l \u00e2\u20ac\u201d g\u00c3\u00a9n\u00c3\u00a9rateur de voix off en cr\u00c3\u00a9ole ha\u00c3\u00aftien, hors ligne (PWA). D\u00c3\u00a9velopp\u00c3\u00a9 par Lepolo.",
+  "scripts": {
+    "dev": "vite",
+    "corpus": "node scripts/build-corpus.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "build": "vite build && node scripts/postbuild.mjs",
+    "test": "node --test tests/lib.test.mjs",
+    "prepare-assets": "node scripts/prepare.mjs",
+    "predev": "node scripts/prepare.mjs",
+    "prebuild": "node scripts/prepare.mjs"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.22.0",
+    "lamejs": "1.2.1"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

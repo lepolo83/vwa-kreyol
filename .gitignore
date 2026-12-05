@@ -1,0 +1,8 @@
+node_modules
+dist
+public/ort
+public/vendor
+public/models
+*.log
+.DS_Store
+tests/out
