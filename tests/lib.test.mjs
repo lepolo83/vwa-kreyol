@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { normalizeText, numberToCreole, splitSentences, ordinal } from '../src/lib/normalize.js';
 import { creoleToPhonemes, creoleToPiperIds } from '../src/lib/g2p.js';
 import { applyDictionary } from '../src/lib/pronounce.js';
-import { encodeWav, decodeWav, floatToInt16, trimSilence, analyzeRecording, resample } from '../src/lib/wav.js';
+import { encodeWav, decodeWav, floatToInt16, trimSilence, analyzeRecording, resample, normalizePeak } from '../src/lib/wav.js';
 import { makeZip, crc32 } from '../src/lib/zip.js';
 
 test('nombres', () => {
@@ -76,4 +76,10 @@ test('corpus', () => {
     const ph = creoleToPhonemes(s.text).join('');
     assert.ok(ph.length > 5);
   }
+});
+
+test('normalisation de crête', () => {
+  const f = Float32Array.from([0, 0.1, -0.2, 0.05]);
+  const n = normalizePeak(f, 0.9); assert.ok(Math.abs(Math.max(...n.map(Math.abs)) - 0.9) < 1e-6);
+  const quiet = new Float32Array(10).fill(0.001); assert.equal(normalizePeak(quiet), quiet);
 });

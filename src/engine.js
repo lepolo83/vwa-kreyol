@@ -5,7 +5,7 @@ import { normalizeText, splitSentences } from './lib/normalize.js';
 import { normalizeFrench } from './lib/normalize_fr.js';
 import { espeakPhonemes } from './phonemize.js';
 import { applyDictionary } from './lib/pronounce.js';
-import { concatFloat } from './lib/wav.js';
+import { concatFloat, normalizePeak } from './lib/wav.js';
 import { baseUrl } from './lib/util.js';
 
 export const MODEL_CACHE = 'vwa-models-v1';
@@ -207,7 +207,7 @@ export async function generate(text, { voiceId = 'base', speed = 1, expressivity
     if (i < sentences.length - 1) chunks.push(gap);
   }
   onProgress?.(sentences.length, sentences.length, '');
-  return { samples: concatFloat(chunks), sampleRate: sr, sentences, lang: v.lang };
+  return { samples: normalizePeak(concatFloat(chunks), 0.9), sampleRate: sr, sentences, lang: v.lang };
 }
 
 // Texte de test rapide (sans dictionnaire) pour le bouton « Tande »

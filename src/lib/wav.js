@@ -124,3 +124,15 @@ export function concatFloat(chunks) {
   for (const c of chunks) { out.set(c, o); o += c.length; }
   return out;
 }
+
+// Normalisation de crête : amène le pic à `target` (les voix MMS sortent très bas, pic ≈ 0,2). Ne touche pas au silence.
+export function normalizePeak(f32, target = 0.9) {
+  let pk = 0;
+  for (let i = 0; i < f32.length; i++) { const a = Math.abs(f32[i]); if (a > pk) pk = a; }
+  if (pk < 0.02) return f32;
+  const g = target / pk;
+  if (g <= 1.02 && g >= 0.98) return f32;
+  const out = new Float32Array(f32.length);
+  for (let i = 0; i < f32.length; i++) out[i] = f32[i] * g;
+  return out;
+}
