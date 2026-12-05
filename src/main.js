@@ -21,7 +21,16 @@ async function show(tab, force = false) {
   $$('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
   const root = $('#view');
   root.innerHTML = '<p class="muted">…</p>';
-  const mod = await views[tab]();
+  let mod;
+  try { mod = await views[tab](); }
+  catch (e) {
+    // Après une mise à jour de l'app, une page déjà ouverte peut référencer d'anciens fichiers : un seul rechargement suffit.
+    const k = 'vwa_reloaded_once';
+    let seen = true; try { seen = !!sessionStorage.getItem(k); if (!seen) sessionStorage.setItem(k, '1'); } catch { /* stockage indisponible : pas de boucle */ }
+    if (!seen) { location.reload(); return; }
+    root.innerHTML = '<p class="msg bad">' + e.message + '</p>'; return;
+  }
+  try { sessionStorage.removeItem('vwa_reloaded_once'); } catch { /* ignore */ }
   if (current !== tab) return;
   root.innerHTML = '';
   unmount = (await mod.mount(root)) || null;
