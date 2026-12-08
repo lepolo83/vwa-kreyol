@@ -156,7 +156,7 @@ export async function mount(root) {
     if (!last) return;
     if (playing) { stopPlayback(); playing = false; S('play').textContent = '▶️ ' + t('gen.play'); return; }
     playing = true; S('play').textContent = '⏹️ ' + t('gen.stopb');
-    await playSamples(last.samples, last.sr, () => { playing = false; S('play').textContent = '▶️ ' + t('gen.play'); });
+    await playSamples(last.samples, last.sr, () => { playing = false; const b = S('play'); if (b) b.textContent = '▶️ ' + t('gen.play'); });
   };
   S('play').onclick = play;
   const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
