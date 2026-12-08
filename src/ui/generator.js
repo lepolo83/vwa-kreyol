@@ -6,6 +6,7 @@ import { loadDictionary } from '../dictstore.js';
 import { playSamples, stopPlayback, toWavBlob, toMp3Blob } from '../audio.js';
 import { decodeWav } from '../lib/wav.js';
 import { t, t2, L, getLang } from '../i18n.js';
+import { isBlocked } from '../lib/dlcheck.js';
 
 const RECOMMENDED_FR = 'fr_FR-siwis-medium';
 
@@ -118,8 +119,13 @@ export async function mount(root) {
       if (P.lang === 'fr') { await installCatalogVoice(RECOMMENDED_FR, prog); P.voices.fr = 'cat:' + RECOMMENDED_FR; }
       else { await downloadBaseModel(prog); P.voices.ht = 'base'; }
       voices = await listVoices(); savePrefs(); renderVoices(); toast(t('gen.ready'));
-    } catch (e) { console.error(e); S('dltxt').textContent = t('common.error') + ' : ' + e.message; toast(t('gen.dlfail'), 'bad'); }
-    S('dl').disabled = false;
+    } catch (e) {
+      console.error(e);
+      if (isBlocked(e)) { S('dltxt').innerHTML = L('vo.blocked'); S('dl').textContent = '🔄 ' + t('common.retry'); }
+      else S('dltxt').textContent = t('common.error') + ' : ' + e.message;
+      toast(t('gen.dlfail'), 'bad');
+    }
+    if (S('dl')) S('dl').disabled = false;
   };
 
   // ----- génération -----

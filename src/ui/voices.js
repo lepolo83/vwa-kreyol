@@ -3,6 +3,7 @@ import { downloadBaseModel, importCustomVoice, generate } from '../engine.js';
 import { listVoices, installCatalogVoice, removeVoice, exportVoices, importVoices, sampleUrl } from '../voicestore.js';
 import { playSamples, stopPlayback } from '../audio.js';
 import { t, t2, L } from '../i18n.js';
+import { isBlocked } from '../lib/dlcheck.js';
 
 export async function mount(root) {
   let audioEl = null;
@@ -56,7 +57,12 @@ export async function mount(root) {
         b.disabled = true; bar.classList.remove('hidden');
         const prog = (g, tot) => { bar.firstElementChild.style.width = (100 * g / tot) + '%'; st.textContent = `${fmtMB(g)} / ${fmtMB(tot)}${g >= tot ? ' · ' + t('vo.verify') : ''}`; };
         try { if (id === 'base') await downloadBaseModel(prog); else await installCatalogVoice(v.cat.id, prog); toast(t('gen.ready')); render(); }
-        catch (err) { console.error(err); st.textContent = t('common.error') + ' : ' + err.message; toast(t('vo.fail'), 'bad'); b.disabled = false; }
+        catch (err) {
+          console.error(err); bar.classList.add('hidden');
+          if (isBlocked(err)) { st.innerHTML = L('vo.blocked'); b.textContent = '🔄 ' + t('common.retry'); }
+          else st.textContent = t('common.error') + ' : ' + err.message;
+          toast(t('vo.fail'), 'bad'); b.disabled = false;
+        }
         return;
       }
       if (b.dataset.a === 'listen') {

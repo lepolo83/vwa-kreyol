@@ -46,6 +46,7 @@ self.addEventListener('fetch', (e) => {
     }
     const rtHit = await (await caches.open(RT_CACHE)).match(req, { ignoreSearch: true });
     if (rtHit && !url.pathname.endsWith('__hashes__')) return rtHit;
+    if (!(await caches.has(APP_CACHE))) return fetch(req);   // ancien worker dont le cache a été supprimé par la mise à jour : ne pas le recréer
     const c = await caches.open(APP_CACHE);
     const hit = await c.match(req, { ignoreSearch: true });
     if (hit) return hit;

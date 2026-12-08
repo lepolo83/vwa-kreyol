@@ -5,6 +5,7 @@ import catalog from './data/voices-catalog.json';
 import { dbGet, dbSet, dbDel, dbEntries } from './db.js';
 import { makeZip } from './lib/zip.js';
 import { readZip } from './lib/zipread.js';
+import { checkResponse, checkSize } from './lib/dlcheck.js';
 import { MODEL_CACHE, BASE_MODEL, isBaseModelInstalled, dropSession } from './engine.js';
 
 export const CATALOG = catalog;
@@ -28,7 +29,7 @@ async function sha256Hex(buf) {
 
 async function fetchWithProgress(url, onProgress, expectedSize) {
   const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`Téléchargement impossible (${resp.status})`);
+  checkResponse(resp);
   const total = +resp.headers.get('content-length') || expectedSize;
   const reader = resp.body.getReader(); const chunks = []; let got = 0;
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; onProgress?.(got, total); }
@@ -41,7 +42,7 @@ export async function installCatalogVoice(id, onProgress) {
   if (!v) throw new Error('Voix inconnue');
   if (await dbGet('voices', catKey(id))) throw new Error('Voix déjà installée (figée) — supprimez-la d\'abord pour la réinstaller.');
   const [model, jsonBlob] = await Promise.all([fetchWithProgress(hfUrl(v, v.onnx), onProgress, v.size), fetchWithProgress(hfUrl(v, v.json))]);
-  if (model.size !== v.size) throw new Error(`Taille inattendue (${model.size} ≠ ${v.size})`);
+  checkSize(model.size, v.size);
   if ((await sha256Hex(await model.arrayBuffer())) !== v.sha256) throw new Error('Empreinte SHA-256 du modèle invalide : fichier refusé.');
   const jbuf = await jsonBlob.arrayBuffer();
   if ((await sha256Hex(jbuf)) !== v.json_sha256) throw new Error('Empreinte SHA-256 de la configuration invalide : fichier refusé.');

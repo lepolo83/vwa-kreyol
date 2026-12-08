@@ -25,6 +25,7 @@ export const t2 = (k, v) => `${t(k, v)} / ${fill(pick(k, cur === 'ht' ? 'fr' : '
 export const L = (k, v) => `${fill(pick(k, cur), v)}<small class="fr">${fill(pick(k, cur === 'ht' ? 'fr' : 'ht'), v)}</small>`;
 export const has = (k) => !!D[k] && D[k].length === 2 && D[k][0] && D[k][1];
 export const keys = () => Object.keys(D);
+export const raw = (k) => D[k];
 
 export const LANG_NAME = { ht: 'Kreyòl ayisyen', fr: 'Français' };
 
@@ -38,7 +39,8 @@ const D = {
   'ui.lang': ['Lang entèfas', 'Langue de l\'interface'], 'foot': ['Developpé pa', 'Développé par'],
   'common.cancel': ['Anile', 'Annuler'], 'common.delete': ['Efase', 'Supprimer'], 'common.download': ['Telechaje', 'Télécharger'],
   'common.listen': ['Tande', 'Écouter'], 'common.stop': ['Rete', 'Arrêter'], 'common.add': ['Ajoute', 'Ajouter'],
-  'common.lang': ['Lang', 'Langue'], 'common.error': ['Erè', 'Erreur'], 'common.done': ['Fini', 'Terminé'],
+  'common.lang': ['Lang', 'Langue'], 'common.error': ['Erè', 'Erreur'], 'common.retry': ['Eseye ankò', 'Réessayer'],
+  'vo.blocked': ['Sèvè vwa a bloke telechajman an. Eseye ankò pita, oswa louvri aplikasyon an nan Chrome.', 'Le serveur des voix a bloqué le téléchargement. Réessayez plus tard ou ouvrez l’app dans Chrome.'], 'common.done': ['Fini', 'Terminé'],
 
   // générateur
   'gen.text': ['Tèks pou li', 'Texte à lire'], 'gen.ph': ['Tape oswa kole tèks ou a la a…', 'Tapez ou collez votre texte ici…'],

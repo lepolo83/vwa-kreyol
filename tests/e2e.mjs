@@ -33,11 +33,32 @@ const ok = (c, m) => { console.log((c ? '✅ ' : '❌ ') + m); if (!c) failed++;
 
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const ctx = await browser.newContext({ permissions: ['microphone'], viewport: { width: 412, height: 860 }, acceptDownloads: true });
+// huggingface.co bloque les navigateurs headless (captcha AWS WAF, HTTP 405) : on sert donc les fichiers de voix depuis tests/voices,
+// déjà vérifiés par SHA-256 à l'étape de synthèse. L'app les télécharge avec son VRAI code (progression, taille, SHA-256).
+const VOICES_DIR = norm(new URL('./voices', import.meta.url));
+let blockNext = 0;          // > 0 : simule le blocage (page HTML de vérification, HTTP 405) pour les N prochaines requêtes
+let hfServed = 0;
+await ctx.route('https://huggingface.co/**', async (route) => {
+  if (blockNext > 0) {
+    blockNext--;
+    return route.fulfill({ status: 405, contentType: 'text/html; charset=UTF-8', body: '<html><title>Human Verification</title></html>' });
+  }
+  const name = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop());
+  try {
+    const body = await readFile(join(VOICES_DIR, name)); hfServed++;
+    await route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'content-length': String(body.length), 'access-control-allow-origin': '*' }, body });
+  } catch { await route.fulfill({ status: 404, contentType: 'text/plain', body: 'absent de tests/voices : ' + name }); }
+});
 const page = await ctx.newPage();
 page.on('pageerror', (e) => { console.log('pageerror:', e.message); failed++; });
 page.on('dialog', (d) => d.accept());
 page.on('console', (m) => { if (m.type() === 'error') console.log('console.error:', m.text()); });
 
+// waitForFunction ne sait pas attendre une promesse : on interroge la page jusqu'à ce que la condition (async) soit vraie
+const until = async (fn, timeout = 180000) => {
+  const t0 = Date.now();
+  while (!(await page.evaluate(fn))) { if (Date.now() - t0 > timeout) throw new Error('délai dépassé : ' + fn.toString().slice(0, 120)); await page.waitForTimeout(500); }
+};
 const gen = async (lang, voice, text) => {
   await page.click('[data-tab=gen]'); await page.waitForSelector('#txt');
   await page.click(`#lang button[data-l=${lang}]`);
@@ -64,7 +85,7 @@ ok(man.id === 'com.lepolo.vwakreyol' && man.display === 'standalone', 'manifest 
 
 // service worker + précache
 await page.evaluate(() => navigator.serviceWorker.ready);
-await page.waitForFunction(async () => (await caches.keys()).some((k) => k.startsWith('vwa-app-')) && (await caches.keys()).includes('vwa-rt-v1'), null, { timeout: 120000 });
+await until(async () => (await caches.keys()).some((k) => k.startsWith('vwa-app-')) && (await caches.keys()).includes('vwa-rt-v1') && !!navigator.serviceWorker.controller, 120000);
 await page.waitForTimeout(8000);
 const cached = await page.evaluate(async () => { const out = []; for (const k of await caches.keys()) if (k.startsWith('vwa-app-') || k === 'vwa-rt-v1') out.push(...(await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname)); return out; });
 ok(cached.some((u) => u.endsWith('ort-wasm-simd-threaded.wasm')) && cached.some((u) => u.endsWith('piper_phonemize.data')) && cached.some((u) => u.endsWith('index.html') || u.endsWith('/')), `précache app + ONNX + espeak-ng : ${cached.length} fichiers`);
@@ -84,12 +105,26 @@ let info = await gen('ht', 'base', 'Bonjou tout moun. Mwen gen 3 pitit, e yo gen
 ok(/fraz/.test(info), 'synthèse créole : ' + info);
 
 // ---- deux voix françaises (installation unique, vérification SHA-256) ----
+// serveur qui bloque : message clair créole + français et bouton Réessayer (aucune voix enregistrée), puis réessai réussi
+{
+  const id = 'cat:' + FR_VOICES[0];
+  await page.click('[data-tab=voices]');
+  const card = page.locator(`.vcard[data-id="${id}"]`); await card.waitFor();
+  blockNext = 2; await card.locator('[data-a=dl]').click();
+  await page.waitForFunction((i) => /Sèvè vwa a bloke/.test(document.querySelector(`.vcard[data-id="${i}"]`).textContent), id, { timeout: 60000 });
+  const txt = await card.textContent();
+  ok(txt.includes('Le serveur des voix a bloqué le téléchargement') && /Réessayer|Eseye ankò/.test(txt), 'serveur bloqué : message créole + français et bouton Réessayer');
+  ok(!(await card.locator('.pill.done').count()), 'blocage : aucune voix enregistrée');
+  blockNext = 0;
+}
 for (const v of FR_VOICES) { await installVoice('cat:' + v); ok(true, 'voix française installée (SHA-256 vérifié) : ' + v); }
+await page.selectOption('#ui-lang', 'fr');   // les libellés « phrases » sont en français quand l'interface est en français
 for (const v of FR_VOICES) {
   info = await gen('fr', 'cat:' + v, "Bonjour tout le monde. Nous sommes le 12/05/2025 et il est 14h30. Cela coûte 1 500 gourdes, M. Dupont !");
   ok(/phrases/.test(info), `synthèse française [${v}] : ${info}`);
 }
 await page.screenshot({ path: join(OUT, 'generator-fr.png') });
+await page.selectOption('#ui-lang', 'ht');
 
 // dictionnaire français pré-rempli
 await page.click('[data-tab=dict]'); await page.click('#lang button[data-l=fr]');
@@ -125,7 +160,7 @@ ok(true, 'import des voix : la voix supprimée est restaurée, les autres (déj�
 
 // ---- MODE HORS LIGNE ----
 await ctx.setOffline(true);
-await page.reload(); await page.waitForSelector('#txt', { timeout: 30000 });
+await page.reload(); await page.waitForSelector('#net', { timeout: 30000 });   // l'app rouvre l'onglet précédent (Voix) : on attend le pied de page, gen() ouvre le générateur
 ok((await page.textContent('#net')).toLowerCase().includes('liy') || (await page.textContent('#net')).toLowerCase().includes('ligne'), 'indicateur hors ligne');
 info = await gen('ht', 'base', 'Ala bèl jou sa a!'); ok(true, 'synthèse créole HORS LIGNE : ' + info);
 for (const v of FR_VOICES) { info = await gen('fr', 'cat:' + v, 'Quelle belle journée !'); ok(true, `synthèse française HORS LIGNE [${v}] : ${info}`); }
@@ -150,7 +185,7 @@ await writeFile(join(DIST2, 'update-marker.txt'), 'nouvelle version de l\'applic
 root = DIST2;                       // le serveur sert maintenant la « nouvelle version »
 await ctx.setOffline(false);
 await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
-await page.waitForFunction(async () => (await caches.keys()).includes('vwa-app-v2-test-update') && !(await caches.keys()).some((k) => k.startsWith('vwa-app-') && k !== 'vwa-app-v2-test-update'), null, { timeout: 180000 });
+await until(async () => (await caches.keys()).includes('vwa-app-v2-test-update') && !(await caches.keys()).some((k) => k.startsWith('vwa-app-') && k !== 'vwa-app-v2-test-update'), 180000);
 await page.reload(); await page.waitForSelector('#txt');
 const after = await snapshot();
 ok(after.appCaches.length === 1 && after.appCaches[0] === 'vwa-app-v2-test-update', 'nouvelle version installée, ancien cache d\'app supprimé : ' + after.appCaches);
