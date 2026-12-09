@@ -147,7 +147,7 @@ export async function mount(root) {
         onProgress: (i, n, s) => { bar.firstElementChild.style.width = (100 * i / n) + '%'; S('genstat').textContent = i < n ? t('gen.sentence', { i: i + 1, n, s: s.slice(0, 60) }) : t('common.done'); },
       });
       last = { samples: r.samples, sr: r.sampleRate, text: txt.value, voice: v.name, lang: v.lang };
-      S('rinfo').textContent = t('gen.stat', { d: fmtDur(r.samples.length / r.sampleRate), n: r.sentences.length, s: ((performance.now() - t0) / 1000).toFixed(1) });
+      S('rinfo').textContent = t('gen.stat', { d: fmtDur(r.samples.length / r.sampleRate), n: r.sentences.length, s: ((performance.now() - t0) / 1000).toFixed(1) }) + (r.clipsUsed ? ' · 🎤 ' + t('gen.clips', { n: r.clipsUsed }) : '');
       S('result').classList.remove('hidden');
       await saveHistory(last); renderHistory(); play();
     } catch (e) {

@@ -6,6 +6,7 @@ import { dbGet, dbSet, dbDel, dbEntries } from './db.js';
 import { makeZip } from './lib/zip.js';
 import { readZip } from './lib/zipread.js';
 import { checkResponse, checkSize } from './lib/dlcheck.js';
+import { collectMyData, applyMyData } from './mydata.js';
 import { MODEL_CACHE, BASE_MODEL, isBaseModelInstalled, dropSession } from './engine.js';
 
 export const CATALOG = catalog;
@@ -92,7 +93,9 @@ export async function exportVoices() {
     const { onnx, config, ...meta } = rec;
     manifest.voices.push({ id: k, dir, meta });
   }
-  if (!manifest.voices.length) throw new Error('Aucune voix installée à exporter.');
+  const mine = await collectMyData();          // mes mots : enregistrements, liste « Mes mots », entrées du dictionnaire
+  files.push(...mine.files);
+  if (!manifest.voices.length && !mine.has) throw new Error('Aucune voix installée à exporter.');
   files.unshift({ name: 'vwa-voices.json', data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
   return makeZip(files);
 }
@@ -126,5 +129,6 @@ export async function importVoices(file, onStep) {
     }
     await dbSet('voices', v.id, rec); added.push(v.id);
   }
-  return { added, skipped };
+  const my = await applyMyData(by);
+  return { added, skipped, clips: my.recs };
 }

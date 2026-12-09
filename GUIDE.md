@@ -38,6 +38,16 @@ Chif yo, dat, lè, lajan (goud, dola, ewo), siy ak emoji yo trete otomatikman, n
 
 Si yon mo pa byen di: ale nan **Pwononsyasyon**, chwazi lang lan, ekri mo a jan l ekri, epi jan w vle tande l. Klike **Tande** pou teste, epi **Ajoute**. Chak lang gen pwòp lis li. Ou ka ekspòte/enpòte l an JSON.
 
+### « Montre m kijan pou di l » (anrejistre vwa ou pou yon mo)
+
+Nan **Pwononsyasyon**, klike **🎤 Montre m kijan pou di l**.
+1. Ekri mo a oswa fraz la, klike **Anrejistre**, di l klè, epi klike **Rete**. Gade mesaj kalite a.
+2. Klike **Jenere varyant yo**. Aplikasyon an ekri mo a 6 a 10 fason diferan (e/è, o/ò, an/en/on, silab separe, lèt double…) epi li li yo ak vwa ou chwazi a.
+3. Li klase yo selon sa ki sanble pi plis ak vwa w: **⭐ Pi pre** an premye. **Se yon sijesyon sèlman**: tande chak varyant (🔊), tande **vwa w epi varyant lan youn apre lòt** (🔁), epi chwazi sa ki pi bon selon zòrèy ou. Ou ka modifye ekriti a ak men, epi tande l ankò.
+4. Klike **Kenbe**: mo a antre nan dikisyonè lang lan.
+5. Si ou koche **Itilize vwa mwen pou mo sa a**, lè mo a parèt nan yon tèks, aplikasyon an mete anrejistreman w la nan plas vwa sentèz la (menm nivo son, ti fondi). Vwa ou ak vwa sentèz la ka sonnen diferan; se pi bon ak pwòp vwa ou antrene. Ou ka chanje chwa sa a nenpòt lè nan lis dikisyonè a.
+6. Chak mo anrejistre antre tou nan **Estidyo** (kategori **Mo mwen yo**) ak 3 ti fraz pou w anrejistre; yo antre nan ZIP ekspò yo. Tout bagay mache **san entènèt**. Bouton **Ekspòte tout vwa yo** (onglè Vwa yo) pran anrejistreman sa yo tou.
+
 ## 6. Anrejistre pwòp vwa ou (Estidyo)
 
 1. Ale nan **Estidyo**. Chwazi **lang sesyon an** (Kreyòl oswa Français). Chak lang gen pwòp anrejistreman, kontè ak ekspòtasyon.
@@ -123,6 +133,16 @@ Les nombres, dates, heures, montants (gourdes, dollars, euros), abréviations (M
 ## 5. Dictionnaire de prononciation
 
 Si un mot est mal prononcé : onglet **Prononciation**, choisissez la langue, écrivez le mot tel qu'il s'écrit puis comment vous voulez l'entendre. **Écouter** pour tester, puis **Ajouter**. Chaque langue a son propre dictionnaire (import/export JSON).
+
+### « Montre-moi comment on dit » (enregistrer sa voix pour un mot)
+
+Dans **Prononciation**, touchez **🎤 Montre-moi comment on dit**.
+1. Écrivez le mot ou l'expression, touchez **Enregistrer**, dites-le clairement, puis **Arrêter**. Lisez le message de qualité.
+2. Touchez **Générer les variantes**. L'application écrit le mot de 6 à 10 façons différentes (e/è, o/ò, an/en/on, syllabes séparées, lettres doublées ; en français : écritures équivalentes, liaisons…) et les lit avec la voix choisie.
+3. Elle les classe selon leur ressemblance avec votre voix : **⭐ Plus proche** en premier. **Ce n'est qu'une suggestion** : écoutez chaque variante (🔊), écoutez **votre voix puis la variante** (🔁) et choisissez à l'oreille. Vous pouvez modifier l'écriture à la main et la réécouter.
+4. Touchez **Garder** : le mot est ajouté au dictionnaire de la langue.
+5. Si vous cochez **Utiliser mon enregistrement pour ce mot**, quand le mot apparaît dans un texte, l'application insère votre enregistrement à la place de la voix de synthèse (même niveau sonore, petits fondus). Votre voix et la voix de synthèse peuvent sonner différemment ; c'est idéal avec votre propre voix entraînée. Ce choix se change à tout moment dans la liste du dictionnaire.
+6. Chaque mot enregistré rejoint aussi le **Studio** (catégorie **Mes mots**) avec 3 courtes phrases à enregistrer ; ils sont inclus dans les exports ZIP. Tout fonctionne **hors ligne**. Le bouton **Exporter toutes les voix** (onglet Voix) emporte aussi ces enregistrements.
 
 ## 6. Enregistrer votre voix (Studio)
 
