@@ -196,6 +196,82 @@ await ctx.setOffline(true);
 info = await gen('fr', 'cat:' + FR_VOICES[1], 'Les voix restent les mêmes après la mise à jour.'); ok(true, 'synthèse FR hors ligne après mise à jour : ' + info);
 info = await gen('ht', 'base', 'Vwa yo rete menm jan.'); ok(true, 'synthèse créole hors ligne après mise à jour : ' + info);
 
+// ---- « Montre-moi comment on dit » (micro simulé, HORS LIGNE) : enregistrer un mot, comparer, garder, générer avec le clip ----
+{
+  const idb = (fn, arg) => page.evaluate(async ([src, a]) => {
+    const db = await new Promise((res, rej) => { const r = indexedDB.open('com.lepolo.vwakreyol'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    return await (new Function('db', 'a', 'return (' + src + ')(db, a)'))(db, a);
+  }, [fn.toString(), arg]);
+  ok(await page.evaluate(() => !navigator.onLine), 'scénario « Montre-moi » : application HORS LIGNE');
+  await page.click('[data-tab=dict]'); await page.waitForSelector('#teach');
+  await page.click('#lang button[data-l=ht]');
+  await page.click('#teach'); await page.waitForSelector('#tw');
+  await page.fill('#tw', 'Lepolo');
+  await page.click('#trec'); await page.waitForTimeout(2500); await page.click('#trec');
+  await page.waitForSelector('#tqa small', { timeout: 15000 });
+  ok(!(await page.isDisabled('#tmine')) && !(await page.isDisabled('#tgen')), 'mot enregistré au micro simulé (22 050 Hz, contrôle qualité affiché)');
+  await page.click('#tgen');
+  await page.waitForFunction(() => document.querySelectorAll('#tlist .vrow').length >= 7, null, { timeout: 600000 });
+  const nrows = await page.locator('#tlist .vrow').count();
+  ok(nrows >= 7 && nrows <= 11, `variantes générées et classées (${nrows} dont le mot d'origine)`);
+  const scores = await page.$$eval('#tlist .vrow .pill', (ps) => ps.map((p) => +p.textContent.match(/(\d+)%/)[1]));
+  ok(scores[0] === 100 && scores.every((x, i) => i === 0 || x <= scores[i - 1]), 'classement acoustique local (MFCC + DTW) : la plus proche en premier, ordre décroissant ' + scores.join(','));
+  ok((await page.textContent('#thint')).length > 10 && !(await page.isHidden('#thint')), 'classement présenté comme une suggestion');
+  await page.click('#tlist .vrow[data-i="1"] [data-a=chain]');   // lecture enchaînée « ma voix → variante »
+  await page.click('#tlist .vrow[data-i="1"] [data-a=pick]');
+  const picked = await page.inputValue('#tchosen');
+  await page.fill('#tchosen', 'lèpolo');                           // réécriture modifiée à la main
+  await page.click('#tlisten'); await page.waitForTimeout(1500);
+  ok(picked.length > 0 && (await page.inputValue('#tchosen')) === 'lèpolo', 'variante choisie : « ' + picked + ' » puis modifiée à la main : lèpolo');
+  ok(!(await page.isHidden('#tuse')) && /voix de synthèse|vwa sentèz/i.test(await page.textContent('#tfinal')), 'option « utiliser mon enregistrement » + note affichées');
+  await page.check('#tuse');
+  await page.click('#tkeep');
+  await page.waitForSelector('#list .item', { timeout: 15000 });
+  const listTxt = await page.textContent('#list');
+  ok(listTxt.includes('Lepolo') && listTxt.includes('lèpolo'), 'mot gardé dans le dictionnaire créole');
+  const saved = await idb(async (db) => {
+    const get = (st, k) => new Promise((res) => { const r = db.transaction(st).objectStore(st).get(k); r.onsuccess = () => res(r.result); });
+    const rec = await get('recs', 'mw0001'), words = await get('kv', 'mywords_ht'), dict = await get('kv', 'dict');
+    return { dur: rec?.dur || 0, bytes: rec ? rec.wav.size : 0, text: rec?.text, words, entry: dict.find((e) => e.from === 'Lepolo') };
+  });
+  ok(saved.bytes > 10000 && saved.dur > 1, `enregistrement conservé (${saved.dur.toFixed(1)} s)`);
+  ok(saved.words?.[0]?.sentences?.length === 3 && saved.words[0].sentences.every((x) => x.text.includes('Lepolo')), '3 phrases générées contenant le mot');
+  ok(saved.entry?.useVoice === true && saved.entry?.clip === 'mw0001' && saved.entry.to === 'lèpolo', 'entrée du dictionnaire : options useVoice + clip');
+  // Studio : catégorie « Mo mwen yo / Mes mots »
+  await page.click('[data-tab=studio]'); await page.waitForSelector('#sent');
+  await page.click('#lang button[data-l=ht]'); await page.selectOption('#flt', 'mine'); await page.waitForTimeout(400);
+  ok((await page.textContent('#cat')).includes('Mes mots') && (await page.textContent('#sent')).includes('Lepolo') && (await page.textContent('#cat')).includes('✅'), 'Studio : « Mes mots » contient le mot enregistré');
+  await page.click('#nextTodo'); await page.waitForTimeout(300);
+  ok((await page.textContent('#sent')).includes('Lepolo') && !(await page.textContent('#cat')).includes('✅'), 'Studio : phrase suivante à enregistrer : « ' + (await page.textContent('#sent')) + ' »');
+  await page.selectOption('#flt', 'all');
+  // génération avec le clip inséré (voix créole de base, hors ligne)
+  info = await gen('ht', 'base', 'Bonjou Lepolo ak tout moun. Mwen kontan wè Lepolo.');
+  ok(/🎤/.test(info) && /2/.test(info.split('🎤')[1]), 'phrase générée avec 2 clips insérés : ' + info);
+  info = await gen('ht', 'base', 'Bonjou tout moun.');
+  ok(!/🎤/.test(info), 'sans le mot : synthèse normale inchangée : ' + info);
+  // décocher « utiliser ma voix » : retour à la synthèse
+  await page.click('[data-tab=dict]'); await page.waitForSelector('#list input[data-a=use]');
+  await page.uncheck('#list input[data-a=use]');
+  info = await gen('ht', 'base', 'Bonjou Lepolo.');
+  ok(!/🎤/.test(info), 'option décochée : le mot est synthétisé : ' + info);
+  await page.click('[data-tab=dict]'); await page.check('#list input[data-a=use]');
+  // export du dictionnaire (JSON) avec les nouvelles options
+  const [dd] = await Promise.all([page.waitForEvent('download'), page.click('#exp')]);
+  const dj = JSON.parse(await readFile(await dd.path(), 'utf8'));
+  ok(dj.entries.some((e) => e.from === 'Lepolo' && e.useVoice === true && e.clip === 'mw0001'), 'export JSON du dictionnaire : useVoice + clip');
+  // export / import des voix et données : le clip est dans l'archive, puis restauré
+  await page.click('[data-tab=voices]'); await page.waitForSelector('#exp');
+  const [dz] = await Promise.all([page.waitForEvent('download', { timeout: 300000 }), page.click('#exp')]);
+  const zp = join(OUT, 'voix-avec-clips.zip'); await dz.saveAs(zp);
+  const zb = await readFile(zp);
+  ok(zb.includes(Buffer.from('data/clips/mw0001.wav')) && zb.includes(Buffer.from('data/mydata.json')), 'archive voix + données : clip et « Mes mots » inclus');
+  await idb(async (db) => { await new Promise((r) => { const t = db.transaction('recs', 'readwrite'); t.objectStore('recs').delete('mw0001'); t.oncomplete = r; }); await new Promise((r) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete('mywords_ht'); t.oncomplete = r; }); });
+  await page.setInputFiles('#impall', zp);
+  await until(async () => (await new Promise((res) => { const q = indexedDB.open('com.lepolo.vwakreyol'); q.onsuccess = () => { const r = q.result.transaction('recs').objectStore('recs').get('mw0001'); r.onsuccess = () => res(!!r.result); }; })), 300000);
+  const back = await idb(async (db) => new Promise((res) => { const r = db.transaction('kv').objectStore('kv').get('mywords_ht'); r.onsuccess = () => res(r.result?.length || 0); }));
+  ok(back === 1, 'import : enregistrement et liste « Mes mots » restaurés depuis l\'archive');
+}
+
 await browser.close(); server.close();
 await rm(DIST2, { recursive: true, force: true });
 if (failed) { console.log(`\n${failed} échec(s)`); process.exit(1); }
