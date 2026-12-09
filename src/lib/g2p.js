@@ -93,19 +93,28 @@ export function creoleToPhonemes(text) {
   return out;
 }
 
-// Construit les ids Piper : ^ p1 _ p2 _ ... pn _ $   (BOS, phonèmes séparés par PAD, EOS)
-// `clusters` (optionnel) = config.vowel_clusters de Piper 1.5 : [['a','ɪ'],...] fusionnés si la table a la clé « aɪ ».
-export function phonemesToIds(phonemes, idMap, clusters = []) {
+// Construit les ids Piper à la manière OFFICIELLE (piper1-gpl, piper/phoneme_ids.py) :
+//   ^ _ p1 _ p2 _ ... pn _ $   (BOS, PAD, puis chaque phonème suivi d'un PAD, EOS).
+// `clusters` = config.vowel_clusters (liste de listes) : les séquences connues sont fusionnées comme le fait Piper
+//   (toute longueur, la plus longue d'abord) ; un phonème absent de la table est ignoré (comme Piper).
+// `bosPad` : PAD après BOS. Vrai pour les voix espeak (officiel). Faux = ancien comportement, conservé pour le
+//   phonémiseur créole maison dont le notebook d'entraînement produit des ids sans ce PAD (voir training/ht_g2p.py).
+export function phonemesToIds(phonemes, idMap, clusters = [], { bosPad = false } = {}) {
   const idOf = (k) => {
     const v = idMap[k];
     return Array.isArray(v) ? v : v === undefined ? null : [v];
   };
+  const cl = new Set((clusters || []).map((c) => c.join('|')));
+  const maxLen = (clusters || []).reduce((m, c) => Math.max(m, c.length), 0);
   const ids = [];
   const bos = idOf('^'), eos = idOf('$'), pad = idOf('_');
   if (bos) ids.push(...bos);
+  if (bosPad && pad) ids.push(...pad);
   for (let i = 0; i < phonemes.length; i++) {
     let p = phonemes[i];
-    if (clusters.length && i + 1 < phonemes.length && clusters.some((c) => c[0] === p && c[1] === phonemes[i + 1]) && idOf(p + phonemes[i + 1])) { p += phonemes[i + 1]; i++; }
+    for (let n = Math.min(maxLen, phonemes.length - i); n >= 2; n--) {
+      if (cl.has(phonemes.slice(i, i + n).join('|'))) { p = phonemes.slice(i, i + n).join(''); i += n - 1; break; }
+    }
     const v = idOf(p);
     if (!v) continue;
     ids.push(...v);
@@ -113,6 +122,15 @@ export function phonemesToIds(phonemes, idMap, clusters = []) {
   }
   if (eos) ids.push(...eos);
   return ids;
+}
+
+// Piper (officiel) traite chaque phrase espeak séparément : la liste plate renvoyée par le phonémiseur WASM est
+// coupée après chaque terminateur de phrase (. ? !). Retourne une liste de listes de phonèmes.
+export function splitPhonemeSentences(phonemes) {
+  const out = []; let cur = [];
+  for (const p of phonemes) { cur.push(p); if (p === '.' || p === '?' || p === '!') { out.push(cur); cur = []; } }
+  if (cur.length) out.push(cur);
+  return out;
 }
 
 export function creoleToPiperIds(text, idMap) {

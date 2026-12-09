@@ -7,14 +7,17 @@ import { playSamples, stopPlayback, toWavBlob, toMp3Blob } from '../audio.js';
 import { decodeWav } from '../lib/wav.js';
 import { t, t2, L, getLang } from '../i18n.js';
 import { isBlocked } from '../lib/dlcheck.js';
+import { PUNCT_DEFAULT, SENTENCE_PAUSE_DEFAULT } from '../lib/plan.js';
+import { defaultSpeed, EXPR_DEFAULT } from '../lib/scales.js';
 
 const RECOMMENDED_FR = 'fr_FR-siwis-medium';
 
 export async function mount(root) {
   const draft = await getSetting('draft', '');
   const prefs = await getSetting('genprefs', {});
-  const P = { lang: prefs.lang || getLang(), voices: prefs.voices || {}, speakers: prefs.speakers || {}, speed: prefs.speed ?? 1, expr: prefs.expr ?? 0.5, pause: prefs.pause ?? 0.4 };
+  const P = { lang: prefs.lang || getLang(), voices: prefs.voices || {}, speakers: prefs.speakers || {}, speeds: prefs.speeds || {}, expr: prefs.expr ?? EXPR_DEFAULT, pause: prefs.pause ?? SENTENCE_PAUSE_DEFAULT, punct: { ...PUNCT_DEFAULT, ...(prefs.punct || {}) }, rise: prefs.rise || {} };
   let voices = await listVoices();
+  let showSpeedFn = () => {};   // affecte le curseur Vitesse de la voix choisie (défini plus bas)
 
   root.innerHTML = `
   <section class="card hidden" id="setup">
@@ -40,6 +43,16 @@ export async function mount(root) {
       <div><label for="expr">${L('gen.expr')} : <output id="o-expr"></output></label><input type="range" id="expr" min="0" max="1" step="0.05"></div>
       <div><label for="pause">${L('gen.pause')} : <output id="o-pause"></output></label><input type="range" id="pause" min="0" max="2" step="0.1"></div>
     </div>
+    <details id="punct" style="margin-top:10px"><summary>${L('gen.punct')}</summary>
+      <div class="grid2" style="margin-top:8px">
+        <div><label for="p-comma">${L('gen.p.comma')} : <output id="o-p-comma"></output></label><input type="range" id="p-comma" min="0" max="1" step="0.05"></div>
+        <div><label for="p-semi">${L('gen.p.semi')} : <output id="o-p-semi"></output></label><input type="range" id="p-semi" min="0" max="1" step="0.05"></div>
+        <div><label for="p-ellipsis">${L('gen.p.ellipsis')} : <output id="o-p-ellipsis"></output></label><input type="range" id="p-ellipsis" min="0" max="2" step="0.05"></div>
+        <div><label for="p-para">${L('gen.p.para')} : <output id="o-p-para"></output></label><input type="range" id="p-para" min="0" max="3" step="0.1"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="p-rise"> <span>${L('gen.rise')}</span></label>
+      <button class="btn small" id="p-reset" type="button" style="margin-top:8px">${t('gen.p.reset')}</button>
+    </details>
     <p class="muted" id="frozen" style="margin:10px 0 0"><small></small></p>
   </section>
 
@@ -90,6 +103,8 @@ export async function mount(root) {
       S('dl').textContent = '⬇️ ' + t('gen.setup.btn'); S('seeall').textContent = t('gen.setup.more');
     }
     S('frozen').firstElementChild.textContent = t('gen.frozen');
+    showSpeedFn();
+    if (S('p-rise')) S('p-rise').checked = (P.rise[P.lang] ?? (P.lang === 'fr'));
   }
   function renderSpeaker() {
     const v = voices.find((x) => x.id === S('voice').value);
@@ -102,14 +117,26 @@ export async function mount(root) {
     } else box.classList.add('hidden');
   }
   S('lang').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; P.lang = b.dataset.l; savePrefs(); renderVoices(); });
-  S('voice').addEventListener('change', () => { P.voices[P.lang] = S('voice').value; savePrefs(); renderSpeaker(); });
+  S('voice').addEventListener('change', () => { P.voices[P.lang] = S('voice').value; savePrefs(); renderSpeaker(); showSpeed(); });
   S('speaker').addEventListener('change', () => { P.speakers[S('voice').value] = +S('speaker').value; savePrefs(); });
   S('seeall').onclick = () => window.vwaShow('voices');
 
   const sp = S('speed'), ex = S('expr'), pa = S('pause');
-  sp.value = P.speed; ex.value = P.expr; pa.value = P.pause;
-  const upOut = () => { P.speed = +sp.value; P.expr = +ex.value; P.pause = +pa.value; S('o-speed').textContent = '×' + P.speed.toFixed(2); S('o-expr').textContent = Math.round(P.expr * 100) + ' %'; S('o-pause').textContent = P.pause.toFixed(1) + ' s'; savePrefs(); };
-  [sp, ex, pa].forEach((e) => e.addEventListener('input', upOut)); upOut();
+  // Vitesse mémorisée PAR VOIX ; par défaut ×0,90 pour le français (voix off posée), ×1,00 pour le créole. ×1,00 = vitesse d'origine de la voix.
+  const curVoice = () => voices.find((x) => x.id === S('voice').value);
+  const speedFor = () => { const v = curVoice(); return v ? (P.speeds[v.id] ?? defaultSpeed(v.lang)) : 1; };
+  const showSpeed = () => { sp.value = speedFor(); S('o-speed').textContent = '×' + (+sp.value).toFixed(2); };
+  ex.value = P.expr; pa.value = P.pause;
+  const PK = ['comma', 'semi', 'ellipsis', 'para'];
+  const showPunct = () => PK.forEach((k) => { S('p-' + k).value = P.punct[k]; S('o-p-' + k).textContent = (+P.punct[k]).toFixed(2) + ' s'; });
+  PK.forEach((k) => S('p-' + k).addEventListener('input', () => { P.punct[k] = +S('p-' + k).value; showPunct(); savePrefs(); }));
+  S('p-reset').onclick = () => { P.punct = { ...PUNCT_DEFAULT }; showPunct(); savePrefs(); };
+  const riseOn = () => P.rise[P.lang] ?? (P.lang === 'fr');   // par défaut : français oui, créole non
+  S('p-rise').checked = riseOn();
+  S('p-rise').addEventListener('change', () => { P.rise[P.lang] = S('p-rise').checked; savePrefs(); });
+  showPunct();
+  const upOut = () => { const v = curVoice(); if (v) P.speeds[v.id] = +sp.value; P.expr = +ex.value; P.pause = +pa.value; S('o-speed').textContent = '×' + (+sp.value).toFixed(2); S('o-expr').textContent = Math.round(P.expr * 100) + ' %'; S('o-pause').textContent = P.pause.toFixed(1) + ' s'; savePrefs(); };
+  [sp, ex, pa].forEach((e) => e.addEventListener('input', upOut)); showSpeedFn = showSpeed; showSpeed(); upOut();
 
   // ----- installation rapide de la voix recommandée -----
   S('dl').onclick = async () => {
@@ -143,7 +170,7 @@ export async function mount(root) {
       S('genstat').textContent = t('gen.loading');
       const t0 = performance.now();
       const r = await generate(txt.value, {
-        voiceId, speed: P.speed, expressivity: P.expr, pause: P.pause, speaker: P.speakers[voiceId] || 0, dictionary, signal: ctl.signal,
+        voiceId, speed: +sp.value, expressivity: P.expr, pause: P.pause, punct: P.punct, rise: riseOn(), speaker: P.speakers[voiceId] || 0, dictionary, signal: ctl.signal,
         onProgress: (i, n, s) => { bar.firstElementChild.style.width = (100 * i / n) + '%'; S('genstat').textContent = i < n ? t('gen.sentence', { i: i + 1, n, s: s.slice(0, 60) }) : t('common.done'); },
       });
       last = { samples: r.samples, sr: r.sampleRate, text: txt.value, voice: v.name, lang: v.lang };

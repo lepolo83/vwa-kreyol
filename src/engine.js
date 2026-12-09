@@ -1,13 +1,17 @@
 // Moteur de synthèse vocale 100 % local : MMS-TTS créole haïtien (VITS/ONNX) + voix Piper importées.
 import { dbGet, dbSet, dbDel, dbEntries } from './db.js';
-import { creoleToPiperIds, phonemesToIds } from './lib/g2p.js';
-import { normalizeText, splitSentences } from './lib/normalize.js';
+import { creoleToPiperIds, phonemesToIds, splitPhonemeSentences } from './lib/g2p.js';
+import { normalizeText } from './lib/normalize.js';
 import { normalizeFrench } from './lib/normalize_fr.js';
 import { espeakPhonemes } from './phonemize.js';
 import { applyDictionary } from './lib/pronounce.js';
 import { concatFloat, normalizePeak, decodeWav } from './lib/wav.js';
 import { insertClip, splitByClipWords } from './lib/clip.js';
 import { baseUrl } from './lib/util.js';
+import { mmsIds, parseTokens as parseTokenText } from './lib/mms.js';
+import { buildSegments, SENTENCE_PAUSE_DEFAULT } from './lib/plan.js';
+import { questionRise, isQuestion } from './lib/intonation.js';
+import { scalesFor, MMS_BASE, EXPR_DEFAULT } from './lib/scales.js';
 
 export const MODEL_CACHE = 'vwa-models-v1';
 export const BASE_MODEL = {
@@ -97,12 +101,7 @@ let baseTokens = null;
 
 async function parseTokens() {
   if (baseTokens) return baseTokens;
-  const txt = await (await fetch(BASE_MODEL.tokensUrl())).text();
-  const map = new Map();
-  for (const line of txt.split('\n')) {
-    const m = line.match(/^(.*) (\d+)\r?$/);
-    if (m) map.set(m[1], +m[2]);
-  }
+  const map = parseTokenText(await (await fetch(BASE_MODEL.tokensUrl())).text());
   baseTokens = map;
   return map;
 }
@@ -132,83 +131,91 @@ export async function getSession(voiceId) {
   return entry;
 }
 
-function mmsIds(text, tokens) {
-  const ids = [0];
-  for (const ch of Array.from(text.toLowerCase().normalize('NFC'))) {
-    const id = tokens.get(ch);
-    if (id === undefined) continue;
-    ids.push(id, 0);
-  }
-  return ids;
-}
-
 const i64 = (arr) => BigInt64Array.from(arr.map((x) => BigInt(x)));
 
-// Synthétise UNE phrase déjà normalisée -> Float32Array
-export async function synthSentence(voiceId, text, { speed = 1, expressivity = 0.5, speaker = 0, phonemes = null } = {}) {
-  const o = await loadOrt();
-  const v = await getSession(voiceId);
-  const lengthScale = 1 / Math.max(0.4, speed);
-  let out;
-  if (v.kind === 'mms') {
-    const ids = mmsIds(text, v.tokens);
-    if (ids.length < 3) return new Float32Array(0);
-    const feeds = {
-      x: new o.Tensor('int64', i64(ids), [1, ids.length]),
-      x_length: new o.Tensor('int64', i64([ids.length]), [1]),
-      noise_scale: new o.Tensor('float32', Float32Array.of(0.2 + expressivity * 0.9), [1]),
-      length_scale: new o.Tensor('float32', Float32Array.of(lengthScale), [1]),
-      noise_scale_w: new o.Tensor('float32', Float32Array.of(0.3 + expressivity * 1.0), [1]),
-    };
-    // tolère de petites variantes de noms d'entrées
-    for (const name of Object.keys(feeds)) if (!v.session.inputNames.includes(name)) delete feeds[name];
-    const res = await v.session.run(feeds);
-    out = res[v.session.outputNames[0]];
-  } else {
-    let ids;
-    if (v.phonemizer === 'espeak') {
-      const ph = phonemes || (await espeakPhonemes([text], v.espeak))[0];
-      ids = phonemesToIds(ph, v.config.phoneme_id_map, v.config.vowel_clusters || []);
-    } else ids = creoleToPiperIds(text, v.config.phoneme_id_map);
-    if (ids.length < 4) return new Float32Array(0);
-    const feeds = {
-      input: new o.Tensor('int64', i64(ids), [1, ids.length]),
-      input_lengths: new o.Tensor('int64', i64([ids.length]), [1]),
-      scales: new o.Tensor('float32', Float32Array.of((0.2 + expressivity * 0.9) * (v.defaults.noise / 0.667), v.defaults.length * lengthScale, (0.3 + expressivity) * (v.defaults.noiseW / 0.8)), [3]),
-    };
-    if (v.session.inputNames.includes('sid')) feeds.sid = new o.Tensor('int64', i64([Math.max(0, Math.min(speaker, v.speakers - 1))]), [1]);
-    for (const name of Object.keys(feeds)) if (!v.session.inputNames.includes(name)) delete feeds[name];
-    const res = await v.session.run(feeds);
-    out = res[v.session.outputNames[0]];
-  }
-  const data = out.data;
-  // limiter au besoin (sécurité) et retirer d'éventuelles valeurs non finies
+const clampAudio = (data) => {
   const f = new Float32Array(data.length);
   for (let i = 0; i < data.length; i++) { const x = data[i]; f[i] = Number.isFinite(x) ? Math.max(-1, Math.min(1, x)) : 0; }
   return f;
+};
+
+// Réglages effectifs d'une voix (valeurs du .onnx.json par défaut ; voir lib/scales.js)
+export const voiceScales = (v, speed, expressivity) => scalesFor(v.kind === 'mms' ? MMS_BASE : v.defaults, speed, expressivity);
+
+// Exécute le modèle sur UNE liste d'ids -> Float32Array
+async function runIds(v, ids, sc, speaker) {
+  const o = await loadOrt();
+  let out;
+  if (v.kind === 'mms') {
+    const feeds = {
+      x: new o.Tensor('int64', i64(ids), [1, ids.length]),
+      x_length: new o.Tensor('int64', i64([ids.length]), [1]),
+      noise_scale: new o.Tensor('float32', Float32Array.of(sc.noise), [1]),
+      length_scale: new o.Tensor('float32', Float32Array.of(sc.length), [1]),
+      noise_scale_w: new o.Tensor('float32', Float32Array.of(sc.noiseW), [1]),
+    };
+    // tolère de petites variantes de noms d'entrées
+    for (const name of Object.keys(feeds)) if (!v.session.inputNames.includes(name)) delete feeds[name];
+    out = (await v.session.run(feeds))[v.session.outputNames[0]];
+  } else {
+    const feeds = {
+      input: new o.Tensor('int64', i64(ids), [1, ids.length]),
+      input_lengths: new o.Tensor('int64', i64([ids.length]), [1]),
+      scales: new o.Tensor('float32', Float32Array.of(sc.noise, sc.length, sc.noiseW), [3]),
+    };
+    if (v.session.inputNames.includes('sid')) feeds.sid = new o.Tensor('int64', i64([Math.max(0, Math.min(speaker, v.speakers - 1))]), [1]);
+    for (const name of Object.keys(feeds)) if (!v.session.inputNames.includes(name)) delete feeds[name];
+    out = (await v.session.run(feeds))[v.session.outputNames[0]];
+  }
+  return clampAudio(out.data);
 }
 
-// Pipeline complet : dictionnaire -> normalisation (selon la langue de la voix) -> phrases -> synthèse -> pauses.
-async function generateCore(text, { voiceId = 'base', speed = 1, expressivity = 0.5, pause = 0.4, speaker = 0, dictionary = [], onProgress, signal } = {}) {
+// Ids d'un texte pour une voix : liste de listes (une par phrase espeak, comme Piper officiel).
+export function idsFor(v, text, phonemes = null) {
+  if (v.kind === 'mms') { const ids = mmsIds(text, v.tokens); return ids.length < 3 ? [] : [ids]; }
+  if (v.phonemizer === 'espeak') {
+    const cl = v.config.vowel_clusters || [];
+    return splitPhonemeSentences(phonemes || []).map((ph) => phonemesToIds(ph, v.config.phoneme_id_map, cl, { bosPad: true })).filter((ids) => ids.length >= 4);
+  }
+  const ids = creoleToPiperIds(text, v.config.phoneme_id_map);
+  return ids.length < 4 ? [] : [ids];
+}
+
+// Synthétise UN segment déjà normalisé -> Float32Array (les phrases espeak internes sont enchaînées sans silence)
+export async function synthSentence(voiceId, text, { speed = 1, expressivity = EXPR_DEFAULT, speaker = 0, phonemes = null } = {}) {
+  const v = await getSession(voiceId);
+  const ph = v.kind === 'piper' && v.phonemizer === 'espeak' ? (phonemes || (await espeakPhonemes([text], v.espeak))[0]) : null;
+  const sc = voiceScales(v, speed, expressivity);
+  const parts = [];
+  for (const ids of idsFor(v, text, ph)) parts.push(await runIds(v, ids, sc, speaker));
+  return parts.length === 1 ? parts[0] : concatFloat(parts);
+}
+
+// Pipeline complet (sans clips personnels) : dictionnaire -> normalisation (selon la langue) -> phrases / propositions -> synthèse -> pauses.
+// `speed` : ×1,00 = vitesse d'origine de la voix. `expressivity` : 0,5 = valeurs d'origine de la voix.
+// `pause` : entre phrases ; `punct` : { comma, semi, ellipsis, para } en secondes (voir lib/plan.js).
+async function generateCore(text, { voiceId = 'base', speed = 1, expressivity = EXPR_DEFAULT, pause = SENTENCE_PAUSE_DEFAULT, punct, rise, speaker = 0, dictionary = [], onProgress, signal } = {}) {
   const v = await getSession(voiceId);
   const prepared = (v.lang === 'fr' ? normalizeFrench : normalizeText)(applyDictionary(text, dictionary));
-  const sentences = splitSentences(prepared);
-  if (!sentences.length) throw new Error('Pa gen tèks pou li. / Aucun texte à lire.');
+  const segs = buildSegments(prepared, { sentencePause: pause, punct });
+  if (!segs.length) throw new Error('Pa gen tèks pou li. / Aucun texte à lire.');
   const chunks = [];
   const sr = v.sampleRate;
-  const gap = new Float32Array(Math.round(pause * sr));
-  // phonémisation espeak-ng en un seul lot (une seule instance WASM)
-  const phon = v.kind === 'piper' && v.phonemizer === 'espeak' ? await espeakPhonemes(sentences, v.espeak) : null;
-  for (let i = 0; i < sentences.length; i++) {
+  const useRise = rise ?? v.lang === 'fr';   // par défaut : français oui, créole non (MMS ignore la ponctuation : on ne touche pas au créole)
+  // phonémisation espeak-ng en un seul lot (instances WASM par paquets de 80)
+  const phon = v.kind === 'piper' && v.phonemizer === 'espeak' ? await espeakPhonemes(segs.map((s) => s.phon), v.espeak) : null;
+  for (let i = 0; i < segs.length; i++) {
     if (signal?.aborted) throw new DOMException('Annulé', 'AbortError');
-    onProgress?.(i, sentences.length, sentences[i]);
+    onProgress?.(i, segs.length, segs[i].text);
     await new Promise((r) => setTimeout(r, 0));   // laisser respirer l'interface (WASM mono-thread)
-    const audio = await synthSentence(voiceId, sentences[i], { speed, expressivity, speaker, phonemes: phon?.[i] });
+    let audio = await synthSentence(voiceId, segs[i].phon, { speed, expressivity, speaker, phonemes: phon?.[i] });
+    if (useRise && isQuestion(segs[i].text)) audio = questionRise(audio, sr);   // montée de fin de question si la voix ne monte pas assez
     chunks.push(audio);
-    if (i < sentences.length - 1) chunks.push(gap);
+    if (segs[i].pauseAfter > 0 && i < segs.length - 1) chunks.push(new Float32Array(Math.round(segs[i].pauseAfter * sr)));
   }
-  onProgress?.(sentences.length, sentences.length, '');
-  return { samples: normalizePeak(concatFloat(chunks), 0.9), sampleRate: sr, sentences, lang: v.lang };
+  onProgress?.(segs.length, segs.length, '');
+  const sentences = []; for (const s of segs) { if (sentences[s.sent - 1] === undefined) sentences[s.sent - 1] = s.text; else sentences[s.sent - 1] += ' ' + s.text; }
+  return { samples: normalizePeak(concatFloat(chunks), 0.9), sampleRate: sr, sentences, segments: segs, lang: v.lang };
 }
 
 // Pipeline complet + enregistrements personnels : les mots du dictionnaire marqués « utiliser ma voix » sont remplacés par le clip

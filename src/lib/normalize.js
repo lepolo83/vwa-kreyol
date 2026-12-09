@@ -171,7 +171,7 @@ export function splitSentences(text, maxLen = 220) {
   const out = [];
   const paras = String(text ?? '').split(/\n+/);
   for (const p of paras) {
-    const parts = p.match(/[^.!?…]+(?:[.!?…]+["')\]]*|$)/g) || [];
+    const parts = p.match(/[^.!?…]+(?:[.!?…]+(?:[  ]*»|["')\]”’])*|$)/g) || [];   // « Quoi ? » : le guillemet fermant reste avec sa phrase
     for (let s of parts) {
       s = s.trim();
       if (!s || !/[\p{L}\p{N}]/u.test(s)) continue;

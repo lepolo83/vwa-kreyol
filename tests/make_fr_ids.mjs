@@ -22,6 +22,6 @@ const ph = await phonemizeBatch(create, texts, 'fr', (f) => dir + f);
 const out = {};
 for (const p of process.argv.slice(2)) {
   const cfg = JSON.parse(readFileSync(p, 'utf8'));
-  out[p] = texts.map((text, i) => ({ text, ids: phonemesToIds(ph[i], cfg.phoneme_id_map, cfg.vowel_clusters || []) }));
+  out[p] = texts.map((text, i) => ({ text, ids: phonemesToIds(ph[i], cfg.phoneme_id_map, cfg.vowel_clusters || [], { bosPad: true }) }));
 }
 process.stdout.write(JSON.stringify(out));

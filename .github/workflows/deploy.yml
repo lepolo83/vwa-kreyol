@@ -3,6 +3,8 @@ name: Test, build & deploy (GitHub Pages)
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,8 @@ jobs:
         run: |
           npm test
           python tests/test_g2p_parity.py
+          pip install piper-phonemize
+          REQUIRE_OFFICIAL=1 python tests/test_phonemize_official.py   # phonèmes de l'app == piper-phonemize officiel (ponctuation comprise)
 
       - name: Télécharger le modèle MMS créole haïtien (ONNX déjà converti)
         run: |
@@ -46,7 +50,10 @@ jobs:
       - name: Test de synthèse (onnxruntime) — voix créole + voix françaises Piper (SHA-256 vérifiés)
         run: |
           pip install onnxruntime numpy
-          VWA_FR_VOICES=fr_FR-siwis-medium,fr_FR-tom-medium,fr_FR-siwis-low python tests/test_synthesis.py
+          VWA_FR_VOICES=fr_FR-siwis-medium,fr_FR-tom-medium,fr_FR-upmc-medium,fr_FR-siwis-low python tests/test_synthesis.py
+
+      - name: Test d'écoute — WAV avant/après correction + mesures (questions plus hautes, virgules = silence, débit 10-16 phonèmes/s, durée = échantillons/taux)
+        run: python tests/prosody_report.py
 
       - name: Build PWA
         run: npm run build
@@ -64,6 +71,8 @@ jobs:
           path: |
             tests/out/*.wav
             tests/out/*.png
+            tests/out/prosody/*.wav
+            tests/out/prosody/rapport.json
           if-no-files-found: ignore
 
       - uses: actions/configure-pages@v5
@@ -72,6 +81,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'     # les pull requests lancent tous les tests, sans publier
     runs-on: ubuntu-latest
     environment:
       name: github-pages

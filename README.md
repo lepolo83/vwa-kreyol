@@ -18,6 +18,14 @@ Générateur de voix off en **créole haïtien** et en **français**, 100 % **ho
 - **Ma voix** : notebook Colab (`training/entrainer_ma_voix.ipynb`, choix `ht` / `fr`) → `vwa-<langue>-<date>.onnx` + `.onnx.json` importable dans l'app.
 - Guide pas à pas créole + français : [`GUIDE.md`](GUIDE.md) (affiché aussi dans l'app : Plis → Èd).
 
+## 🎚️ Ponctuation, pauses, vitesse
+- La ponctuation (`, ; : . ? ! …`) traverse toute la chaîne (normalisation → phrases → phonémisation espeak-ng → ids) et les ids sont **identiques à ceux de Piper officiel** (test de parité figé : `tests/fr_parity.json`, `tests/gen_fr_parity.py`).
+  Le créole MMS (vocabulaire sans ponctuation) est vérifié contre le tokenizer officiel (`tests/ht_parity.json`).
+- **Pauses réglables** : virgule 0,15 s, `;` et `:` 0,25 s, `…` 0,4 s, paragraphe 0,8 s (générateur → « Pauses de ponctuation »), en plus de la pause entre phrases.
+- **Vitesse** mémorisée par voix, **×0,90 par défaut en français** (×1,00 = vitesse d'origine de la voix, `length_scale` du `.onnx.json`) ; l'**expressivité** part des valeurs `noise_scale` / `noise_w` de la voix.
+- **Montée des questions** (case à cocher, activée en français) : les voix Piper ne montent pas toutes en fin de question.
+- `tests/prosody_report.py` (CI) génère les WAV avant/après et mesure : questions plus hautes que les affirmations, virgules = silence, débit 10–16 phonèmes/s.
+
 ## 🔒 Voix stables : une voix installée ne change jamais
 - Le catalogue est **épinglé** sur une révision précise de `rhasspy/piper-voices` (`src/data/voices-catalog.json`) avec **taille + SHA-256** : un fichier non conforme est refusé.
 - **Aucune vérification de mise à jour** de voix n'existe dans l'app ; installer une voix déjà présente est refusé ; l'import d'archive **n'écrase jamais** une voix existante.
