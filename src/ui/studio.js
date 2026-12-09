@@ -2,12 +2,13 @@
 // Enregistrements, compteurs et exports sont SÉPARÉS par langue. Les identifiants créoles restent inchangés (c0001, u0001).
 import { esc, toast, download, fmtDur } from '../lib/util.js';
 import { dbSet, dbDel, dbEntries, getSetting, setSetting } from '../db.js';
-import { resample, trimSilence, analyzeRecording, floatToInt16, encodeWav, decodeWav } from '../lib/wav.js';
+import { prepareRecording, floatToInt16, encodeWav, decodeWav } from '../lib/wav.js';
 import { splitSentences, normalizeText } from '../lib/normalize.js';
 import { normalizeFrench } from '../lib/normalize_fr.js';
 import { makeZip } from '../lib/zip.js';
 import { playSamples, stopPlayback } from '../audio.js';
 import { t, t2, L, getLang } from '../i18n.js';
+import { myKey, studioItems } from '../lib/mywords.js';
 
 const SR = 22050;
 const GOAL_N = 1500, GOAL_MIN = 90;
@@ -24,6 +25,7 @@ export async function mount(root) {
   let allRecs = new Map(await dbEntries('recs'));
   const recsOf = () => new Map([...allRecs].filter(([k]) => (lang === 'fr') === isFr(k)));
   let recs = recsOf();
+  let mywords = await getSetting(myKey(lang), []);
   let idx = await getSetting(IDX_KEY(lang), 0);
   let filter = await getSetting('studio_filter', 'all');
   let stream = null, audioCtx = null, node = null, src = null, chunks = [], recording = false, pending = null, micRate = 48000;
@@ -31,7 +33,8 @@ export async function mount(root) {
   const items = () => {
     const base = corpus.map((c) => ({ id: idOf(lang, c.id), text: c.text, cat: c.cat }));
     const mine = custom.map((c) => ({ id: c.id, text: c.text, cat: lang === 'fr' ? 'Mes textes' : 'Mwen' }));
-    return filter === 'mine' ? mine : filter === 'todo' ? [...base, ...mine].filter((x) => !recs.has(x.id)) : [...base, ...mine];
+    const mw = studioItems(mywords);
+    return filter === 'mine' ? [...mine, ...mw] : filter === 'todo' ? [...base, ...mine, ...mw].filter((x) => !recs.has(x.id)) : [...base, ...mine, ...mw];
   };
 
   root.innerHTML = `
@@ -163,15 +166,8 @@ export async function mount(root) {
   function process(raw) {
     const it = items()[idx];
     const words = it.text.split(/\s+/).length;
-    let f = resample(raw, micRate, SR);
-    let mean = 0; for (let i = 0; i < f.length; i++) mean += f[i]; mean /= Math.max(1, f.length);
-    if (Math.abs(mean) > 1e-4) for (let i = 0; i < f.length; i++) f[i] -= mean;
-    const q0 = analyzeRecording(f, SR, words);
-    const tr = trimSilence(f, SR);
-    const q = analyzeRecording(tr.samples, SR, words);
-    q.issues = [...new Map([...q0.issues, ...q.issues].map((i) => [i.code, i])).values()];
-    q.ok = !q.issues.some((i) => i.level === 'bad');
-    pending = { samples: tr.samples, q, trimmed: tr };
+    const { samples, q, trimmed: tr } = prepareRecording(raw, micRate, words);
+    pending = { samples, q, trimmed: tr };
     const lines = q.issues.map((i) => `<div class="msg ${i.level}">${esc(qmsg(i))}</div>`).join('');
     S('qa').innerHTML = (q.issues.length ? lines : `<div class="msg ok">${t('st.good')}</div>`) +
       `<small class="muted">${t('st.metrics', { d: q.duration.toFixed(1), p: q.peakDb.toFixed(0), n: q.noiseDb.toFixed(0), t: (tr.trimmedStart + tr.trimmedEnd).toFixed(1) })}</small>`;
@@ -220,7 +216,7 @@ export async function mount(root) {
   S('lang').onclick = async (e) => {
     const b = e.target.closest('button'); if (!b || b.dataset.l === lang || recording) return;
     lang = b.dataset.l; await setSetting('studio_lang', lang);
-    corpus = await corpusFor(lang); custom = await getSetting(CUSTOM_KEY(lang), []); recs = recsOf();
+    corpus = await corpusFor(lang); custom = await getSetting(CUSTOM_KEY(lang), []); mywords = await getSetting(myKey(lang), []); recs = recsOf();
     idx = await getSetting(IDX_KEY(lang), 0); S('parts').innerHTML = ''; progress(); showItem();
   };
 
@@ -246,7 +242,7 @@ export async function mount(root) {
 
   // ---------- export ZIP LJSpeech (une langue à la fois) ----------
   S('expzip').onclick = async () => {
-    const order = [...corpus.map((c) => idOf(lang, c.id)), ...custom.map((c) => c.id)];
+    const order = [...corpus.map((c) => idOf(lang, c.id)), ...custom.map((c) => c.id), ...studioItems(mywords).map((x) => x.id)];
     const done = order.map((id) => recs.get(id)).filter(Boolean);
     if (!done.length) { toast(t('st.norec'), 'bad'); return; }
     const size = +S('bsize').value, parts = [];

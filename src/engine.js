@@ -5,7 +5,8 @@ import { normalizeText } from './lib/normalize.js';
 import { normalizeFrench } from './lib/normalize_fr.js';
 import { espeakPhonemes } from './phonemize.js';
 import { applyDictionary } from './lib/pronounce.js';
-import { concatFloat, normalizePeak } from './lib/wav.js';
+import { concatFloat, normalizePeak, decodeWav } from './lib/wav.js';
+import { insertClip, splitByClipWords } from './lib/clip.js';
 import { baseUrl } from './lib/util.js';
 import { mmsIds, parseTokens as parseTokenText } from './lib/mms.js';
 import { buildSegments, SENTENCE_PAUSE_DEFAULT } from './lib/plan.js';
@@ -190,10 +191,10 @@ export async function synthSentence(voiceId, text, { speed = 1, expressivity = E
   return parts.length === 1 ? parts[0] : concatFloat(parts);
 }
 
-// Pipeline complet : dictionnaire -> normalisation (selon la langue) -> phrases / propositions -> synthèse -> pauses.
+// Pipeline complet (sans clips personnels) : dictionnaire -> normalisation (selon la langue) -> phrases / propositions -> synthèse -> pauses.
 // `speed` : ×1,00 = vitesse d'origine de la voix. `expressivity` : 0,5 = valeurs d'origine de la voix.
 // `pause` : entre phrases ; `punct` : { comma, semi, ellipsis, para } en secondes (voir lib/plan.js).
-export async function generate(text, { voiceId = 'base', speed = 1, expressivity = EXPR_DEFAULT, pause = SENTENCE_PAUSE_DEFAULT, punct, rise, speaker = 0, dictionary = [], onProgress, signal } = {}) {
+async function generateCore(text, { voiceId = 'base', speed = 1, expressivity = EXPR_DEFAULT, pause = SENTENCE_PAUSE_DEFAULT, punct, rise, speaker = 0, dictionary = [], onProgress, signal } = {}) {
   const v = await getSession(voiceId);
   const prepared = (v.lang === 'fr' ? normalizeFrench : normalizeText)(applyDictionary(text, dictionary));
   const segs = buildSegments(prepared, { sentencePause: pause, punct });
@@ -215,6 +216,46 @@ export async function generate(text, { voiceId = 'base', speed = 1, expressivity
   onProgress?.(segs.length, segs.length, '');
   const sentences = []; for (const s of segs) { if (sentences[s.sent - 1] === undefined) sentences[s.sent - 1] = s.text; else sentences[s.sent - 1] += ' ' + s.text; }
   return { samples: normalizePeak(concatFloat(chunks), 0.9), sampleRate: sr, sentences, segments: segs, lang: v.lang };
+}
+
+// Pipeline complet + enregistrements personnels : les mots du dictionnaire marqués « utiliser ma voix » sont remplacés par le clip
+// de l'utilisateur ; le texte avant/après est synthétisé normalement (clip rééchantillonné, même niveau RMS, fondus de 15 ms).
+export async function generate(text, opts = {}) {
+  const dictionary = opts.dictionary || [];
+  const parts = splitByClipWords(text, dictionary);
+  if (!parts.some((p) => p.clip)) return generateCore(text, opts);
+  const v = await getSession(opts.voiceId || 'base');
+  const sr = v.sampleRate;
+  const clips = new Map();
+  for (const p of parts) if (p.clip && !clips.has(p.clip.clip)) {
+    const rec = await dbGet('recs', p.clip.clip);
+    if (rec?.wav) { const d = decodeWav(new Uint8Array(await rec.wav.arrayBuffer())); clips.set(p.clip.clip, d); }
+    else clips.set(p.clip.clip, null);                       // enregistrement absent : on retombe sur la synthèse
+  }
+  const live = parts.map((p) => (p.clip && !clips.get(p.clip.clip) ? { text: p.matched } : p));
+  const hasText = (s) => /[\p{L}\p{N}]/u.test(s || '');
+  const total = live.length;
+  let acc = new Float32Array(0), sentences = [], used = 0;
+  let pendingClip = null;
+  const flushClip = (after) => { acc = insertClip(acc.length ? acc : null, pendingClip.samples, pendingClip.sampleRate, after, sr); pendingClip = null; };
+  for (let k = 0; k < live.length; k++) {
+    const p = live[k];
+    if (opts.signal?.aborted) throw new DOMException('Annulé', 'AbortError');
+    if (p.clip) {
+      if (pendingClip) flushClip(null);
+      pendingClip = clips.get(p.clip.clip); used++; sentences.push(p.matched);
+      opts.onProgress?.(k + 1, total, p.matched);
+      continue;
+    }
+    if (!hasText(p.text)) continue;
+    const r = await generateCore(p.text.replace(/^[\s,;:.!?-]+/, ''), { ...opts, dictionary, onProgress: undefined });
+    sentences.push(...r.sentences);
+    if (pendingClip) flushClip(r.samples); else acc = acc.length ? concatFloat([acc, new Float32Array(Math.round((opts.pause ?? 0.4) * sr)), r.samples]) : r.samples;
+    opts.onProgress?.(k + 1, total, p.text);
+  }
+  if (pendingClip) flushClip(null);
+  opts.onProgress?.(total, total, '');
+  return { samples: normalizePeak(acc, 0.9), sampleRate: sr, sentences, lang: v.lang, clipsUsed: used };
 }
 
 // Texte de test rapide (sans dictionnaire) pour le bouton « Tande »

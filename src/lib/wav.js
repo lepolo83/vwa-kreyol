@@ -136,3 +136,18 @@ export function normalizePeak(f32, target = 0.9) {
   for (let i = 0; i < f32.length; i++) out[i] = f32[i] * g;
   return out;
 }
+
+// Traitement d'un enregistrement micro brut (code partagé par le Studio et « Montre-moi comment on dit ») :
+// rééchantillonnage -> 22 050 Hz, retrait de la composante continue, contrôle qualité, coupe des silences.
+export const REC_RATE = 22050;
+export function prepareRecording(raw, micRate, words = 8) {
+  const f = resample(raw, micRate, REC_RATE);
+  let mean = 0; for (let i = 0; i < f.length; i++) mean += f[i]; mean /= Math.max(1, f.length);
+  if (Math.abs(mean) > 1e-4) for (let i = 0; i < f.length; i++) f[i] -= mean;
+  const q0 = analyzeRecording(f, REC_RATE, words);
+  const tr = trimSilence(f, REC_RATE);
+  const q = analyzeRecording(tr.samples, REC_RATE, words);
+  q.issues = [...new Map([...q0.issues, ...q.issues].map((i) => [i.code, i])).values()];
+  q.ok = !q.issues.some((i) => i.level === 'bad');
+  return { samples: tr.samples, q, trimmed: tr };
+}

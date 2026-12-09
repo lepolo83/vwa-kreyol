@@ -9,7 +9,7 @@
     "corpus": "node scripts/build-corpus.mjs",
     "icons": "node scripts/make-icons.mjs",
     "build": "vite build && node scripts/postbuild.mjs",
-    "test": "node --test tests/lib.test.mjs tests/fr.test.mjs tests/dlcheck.test.mjs tests/prosody.test.mjs",
+    "test": "node --test tests/lib.test.mjs tests/fr.test.mjs tests/dlcheck.test.mjs tests/prosody.test.mjs tests/teach.test.mjs",
     "prepare-assets": "node scripts/prepare.mjs",
     "predev": "node scripts/prepare.mjs",
     "prebuild": "node scripts/prepare.mjs"

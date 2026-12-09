@@ -69,6 +69,20 @@ const D = {
   'dict.empty': ['Poko gen mo.', 'Aucune entrée.'], 'dict.fill': ['Ranpli de chan yo', 'Remplissez les deux champs'],
   'dict.added': ['Ajoute', 'Ajouté'], 'dict.imported': ['{n} antre enpòte', '{n} entrées importées'], 'dict.badjson': ['Fichye JSON pa bon', 'Fichier JSON invalide'],
   'dict.confirmreset': ['Retounen nan lis default la ?', 'Revenir à la liste par défaut ?'], 'dict.needvoice': ['Telechaje yon vwa pou lang sa a anvan.', 'Installez d\'abord une voix pour cette langue.'],
+  // « Montre-moi comment on dit »
+  'th.title': ['Montre m kijan pou di l', 'Montre-moi comment on dit'], 'th.back': ['Retounen', 'Retour'],
+  'th.intro': ['Ekri mo a oswa fraz la, epi anrejistre w ap di l. Aplikasyon an pwopoze plizyè fason pou ekri l, epi li klase yo selon sa ki sanble ak vwa w. Tout bagay rete sou telefòn ou, san entènèt.', 'Écrivez le mot ou l\'expression, puis enregistrez-vous en train de le dire. L\'application propose plusieurs façons de l\'écrire et les classe selon leur ressemblance avec votre voix. Tout reste sur votre téléphone, sans internet.'],
+  'th.word': ['Mo oswa fraz la', 'Mot ou expression'], 'th.myvoice': ['Vwa mwen', 'Ma voix'], 'th.variants': ['Konpare ak vwa sentèz la', 'Comparer avec la voix de synthèse'],
+  'th.gen': ['Jenere varyant yo', 'Générer les variantes'], 'th.recording': ['🔴 Ap anrejistre… di mo a, epi klike « Rete ».', '🔴 Enregistrement… dites le mot, puis « Arrêter ».'],
+  'th.suggest': ['Sa se yon sijesyon sèlman : tande chak varyant, epi chwazi sa ki pi bon selon zòrèy ou.', 'Ce n\'est qu\'une suggestion : écoutez chaque variante et choisissez la meilleure à l\'oreille.'],
+  'th.closest': ['Pi pre', 'Plus proche'], 'th.edit': ['Modifye ekriti a', 'Modifier l\'écriture'], 'th.pick': ['Chwazi', 'Choisir'],
+  'th.chain': ['Vwa mwen → varyant', 'Ma voix → variante'], 'th.final': ['Chwa final', 'Choix final'], 'th.chosen': ['Jan pou l di l (ou ka modifye l)', 'Façon de le dire (modifiable)'],
+  'th.use': ['Itilize vwa mwen pou mo sa a', 'Utiliser mon enregistrement pour ce mot'],
+  'th.usenote': ['Vwa ou ak vwa sentèz la ka sonnen diferan ; se pi bon ak pwòp vwa ou antrene.', 'Ta voix et la voix de synthèse peuvent sonner différemment ; c\'est idéal avec ta propre voix entraînée.'],
+  'th.keep': ['Kenbe', 'Garder'], 'th.working': ['Ap jenere {i}/{n} : {s}', 'Génération {i}/{n} : {s}'], 'th.done': ['{n} varyant prè, klase soti nan pi pre a.', '{n} variantes prêtes, classées de la plus proche à la plus éloignée.'],
+  'th.needall': ['Ekri mo a, anrejistre w, epi chwazi yon varyant.', 'Écrivez le mot, enregistrez-vous et choisissez une variante.'], 'th.saved': ['Kenbe nan dikisyonè a ✅ (ak nan Estidyo : « Mo mwen yo »)', 'Gardé dans le dictionnaire ✅ (et au Studio : « Mes mots »)'],
+  'th.novoice': ['Ou poko gen vwa pou lang sa a', 'Aucune voix installée pour cette langue'], 'th.wifi': ['sèvi ak Wi-Fi', 'préférez le Wi-Fi'],
+  'gen.clips': ['{n} klip vwa pa w', '{n} clip(s) de votre voix'],
   'dict.gen': ['Ap jenere…', 'Génération…'], 'dict.write': ['Ekri yon bagay', 'Écrivez quelque chose'],
 
   // studio
