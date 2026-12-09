@@ -125,6 +125,14 @@ for (const v of FR_VOICES) {
 }
 await page.screenshot({ path: join(OUT, 'generator-fr.png') });
 await page.selectOption('#ui-lang', 'ht');
+// réglages par défaut : vitesse mémorisée par voix (français ×0,90, créole ×1,00) et pauses de ponctuation
+await page.click('[data-tab=gen]'); await page.click('#lang button[data-l=fr]');
+ok((await page.inputValue('#speed')) === '0.9', 'vitesse par défaut des voix françaises : ×0,90');
+ok((await page.inputValue('#p-comma')) === '0.15' && (await page.inputValue('#p-semi')) === '0.25' && (await page.inputValue('#p-ellipsis')) === '0.4' && (await page.inputValue('#p-para')) === '0.8', 'pauses de ponctuation par défaut : 0,15 / 0,25 / 0,4 / 0,8 s');
+ok(await page.isChecked('#p-rise'), 'montée des questions activée par défaut en français');
+await page.click('#lang button[data-l=ht]');
+ok((await page.inputValue('#speed')) === '1' && !(await page.isChecked('#p-rise')), 'créole : vitesse ×1,00 et montée des questions désactivée par défaut');
+await page.click('#lang button[data-l=fr]');
 
 // dictionnaire français pré-rempli
 await page.click('[data-tab=dict]'); await page.click('#lang button[data-l=fr]');

@@ -10,3 +10,4 @@ tests/out
 public/phonemize
 tests/voices
 tests/dist-v2
+__pycache__/

@@ -46,6 +46,8 @@ const D = {
   'gen.text': ['Tèks pou li', 'Texte à lire'], 'gen.ph': ['Tape oswa kole tèks ou a la a…', 'Tapez ou collez votre texte ici…'],
   'gen.clear': ['Efase', 'Effacer'], 'gen.lang': ['Lang vwa a', 'Langue de la voix'], 'gen.voice': ['Vwa', 'Voix'], 'gen.speaker': ['Moun k ap pale a', 'Locuteur'],
   'gen.speed': ['Vitès', 'Vitesse'], 'gen.expr': ['Ekspresivite', 'Expressivité'], 'gen.pause': ['Poz ant fraz', 'Pause entre phrases'],
+  'gen.punct': ['Poz ponktiyasyon', 'Pauses de ponctuation'], 'gen.p.comma': ['Vigil ( , )', 'Virgule ( , )'], 'gen.p.semi': ['Pwen-vigil ( ; ) ak de pwen ( : )', 'Point-virgule ( ; ) et deux-points ( : )'],
+  'gen.p.ellipsis': ['Twa pwen ( … )', 'Points de suspension ( … )'], 'gen.p.para': ['Chanjman paragraf', 'Changement de paragraphe'], 'gen.p.reset': ['Valè default yo', 'Valeurs par défaut'], 'gen.rise': ['Ton k monte nan kesyon', 'Montée de la voix en fin de question'],
   'gen.go': ['Jenere vwa a', 'Générer la voix'], 'gen.play': ['Tande', 'Écouter'], 'gen.stopb': ['Rete', 'Arrêter'], 'gen.history': ['Istwa', 'Historique'],
   'gen.empty': ['Poko gen anyen.', 'Rien pour l\'instant.'], 'gen.words': ['{n} mo · {c} karaktè', '{n} mots · {c} caractères'],
   'gen.setup.title.ht': ['Premye lansman', 'Premier lancement'], 'gen.setup.title.fr': ['Pa gen vwa fransè', 'Aucune voix française installée'],

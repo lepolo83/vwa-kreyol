@@ -152,7 +152,7 @@ export function normalizeFrench(input) {
   // Symboles
   t = t.replace(/\s*&\s*/g, ' et ').replace(/\s*\+\s*/g, ' plus ').replace(/\s*=\s*/g, ' égale ')
     .replace(/@/g, ' arobase ').replace(/#/g, ' dièse ').replace(/\s*\/\s*/g, ' ').replace(/[*_~^|\\<>{}[\]]/g, ' ')
-    .replace(/…/g, '...').replace(/\s*[–—]\s*/g, ', ').replace(/\s*;\s*/g, ', ');
+    .replace(/…/g, '...').replace(/\s*[–—]\s*/g, ', ');   // le point-virgule et les deux-points sont CONSERVÉS (pauses et intonation)
   t = t.replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').trim();
   return t;
 }
