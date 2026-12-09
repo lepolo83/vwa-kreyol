@@ -1,5 +1,6 @@
 // « Montre-moi comment on dit » : variantes phonétiques, MFCC/DTW sur signaux synthétiques, insertion du clip, « Mes mots », entrées du dictionnaire.
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { makeVariants, syllabify } from '../src/lib/phonvar.js';
 import { mfcc, dtw, rankBySimilarity } from '../src/lib/mfcc.js';
@@ -8,6 +9,7 @@ import { makeSentences, upsertWord, studioItems, mergeWords, MYWORDS_CAT } from 
 import { cleanEntry, mergeDictEntries } from '../src/lib/dictentries.js';
 import { prepareRecording } from '../src/lib/wav.js';
 import { keys, has } from '../src/i18n.js';
+import { pickVoice, voiceStatus, RECOMMENDED } from '../src/lib/voicepick.js';
 
 // ---------- variantes ----------
 test('variantes : 6 à 10, toutes différentes du mot, sans doublon (créole et français)', () => {
@@ -165,4 +167,28 @@ test('textes de l\'interface : créole + français pour toutes les clés « th.*
   const ks = keys().filter((k) => k.startsWith('th.') || k === 'gen.clips');
   assert.ok(ks.length >= 20);
   for (const k of ks) assert.ok(has(k), k);
+});
+
+// ---------- aucune voix installée : encadré + téléchargement de la voix recommandée ----------
+const V = (id, lang, installed) => ({ id, lang, installed, size: 1 });
+test('voix : choix de la voix installée, sinon voix recommandée (créole : base ; français : siwis medium)', () => {
+  const list = [V('base', 'ht', false), V('cat:fr_FR-siwis-medium', 'fr', false), V('cat:fr_FR-tom-medium', 'fr', true), V('v_x', 'ht', true)];
+  assert.equal(pickVoice(list, 'fr').id, 'cat:fr_FR-tom-medium');
+  assert.equal(pickVoice(list, 'ht').id, 'v_x');
+  assert.equal(pickVoice(list, 'fr', { voices: { fr: 'cat:fr_FR-tom-medium' } }).id, 'cat:fr_FR-tom-medium');
+  assert.equal(pickVoice(list, 'fr', { voices: { fr: 'absente' } }).id, 'cat:fr_FR-tom-medium', 'préférence introuvable : repli');
+  const none = [V('base', 'ht', false), V('cat:fr_FR-siwis-medium', 'fr', false), V('cat:fr_FR-tom-medium', 'fr', false)];
+  assert.equal(voiceStatus(none, 'ht').voice, undefined);
+  assert.equal(voiceStatus(none, 'ht').missing.id, 'base');
+  assert.equal(voiceStatus(none, 'fr').missing.id, 'cat:fr_FR-siwis-medium');
+  assert.equal(RECOMMENDED.fr.catalogId, 'fr_FR-siwis-medium');
+  assert.ok(voiceStatus(list, 'fr').voice && !voiceStatus(list, 'fr').missing);
+  assert.equal(voiceStatus([], 'fr').missing, null);
+});
+test('voix recommandée française : présente dans le catalogue figé', () => {
+  const cat = JSON.parse(readFileSync(new URL('../src/data/voices-catalog.json', import.meta.url), 'utf8'));
+  assert.ok(cat.voices.some((v) => v.id === RECOMMENDED.fr.catalogId));
+});
+test('encadré « aucune voix » : textes créole + français', () => {
+  for (const k of ['th.novoice', 'th.wifi', 'gen.setup.btn']) assert.ok(has(k), k);
 });

@@ -278,6 +278,35 @@ info = await gen('ht', 'base', 'Vwa yo rete menm jan.'); ok(true, 'synthèse cr�
   ok(back === 1, 'import : enregistrement et liste « Mes mots » restaurés depuis l\'archive');
 }
 
+// ---- « Montre-moi » sans voix installée : encadré, téléchargement direct de la voix recommandée, rien n'est perdu ----
+{
+  for (const v of FR_VOICES) { await page.click('[data-tab=voices]'); await page.click(`.vcard[data-id="cat:${v}"] [data-a=del]`); await page.waitForSelector(`.vcard[data-id="cat:${v}"] [data-a=dl]`); }
+  ok(true, 'voix françaises supprimées pour tester le cas « aucune voix »');
+  await page.click('[data-tab=dict]'); await page.waitForSelector('#teach');
+  // les messages (toast) restent au-dessus de la barre d'onglets, sans la recouvrir
+  await page.click('#add');
+  await page.waitForSelector('#toast.show');
+  const rects = await page.evaluate(() => { const a = document.querySelector('#toast').getBoundingClientRect(), b = document.querySelector('.tabs').getBoundingClientRect(); return { toastBottom: a.bottom, tabsTop: b.top, text: document.querySelector('#toast').textContent }; });
+  ok(rects.toastBottom <= rects.tabsTop && rects.text.length > 3, `toast au-dessus de la barre d'onglets (bas ${rects.toastBottom.toFixed(0)} ≤ haut ${rects.tabsTop.toFixed(0)})`);
+  await page.click('#teach'); await page.waitForSelector('#tw');
+  await page.click('#tlang button[data-l=fr]');
+  await page.waitForFunction(() => document.querySelector('#tvbox').style.display !== 'none');
+  const boxTxt = await page.textContent('#tvbox');
+  ok(/Ou poko gen vwa pou lang sa a/.test(boxTxt) && /Aucune voix installée pour cette langue/.test(boxTxt) && /Telechaje vwa a/.test(boxTxt) && /Télécharger la voix/.test(boxTxt), 'encadré affiché dès l\'ouverture, avant tout enregistrement (créole + français)');
+  await page.fill('#tw', 'bonjour');
+  await page.click('#trec'); await page.waitForTimeout(2500); await page.click('#trec');
+  await page.waitForSelector('#tqa small', { timeout: 15000 });
+  ok(await page.isDisabled('#tgen') && !(await page.isDisabled('#tmine')), 'sans voix : « Jenere varyant yo » désactivé, enregistrement fait');
+  await ctx.setOffline(false);   // le téléchargement de la voix a, par nature, besoin du réseau
+  await page.click('#tvdl');
+  await page.waitForFunction(() => document.querySelector('#tvbox').style.display === 'none', null, { timeout: 600000 });
+  ok(true, 'voix recommandée (siwis medium) téléchargée depuis l\'encadré, encadré masqué');
+  ok((await page.inputValue('#tw')) === 'bonjour' && !(await page.isDisabled('#tmine')) && !(await page.isDisabled('#tgen')), 'mot tapé et enregistrement conservés, « Jenere varyant yo » réactivé');
+  await page.click('#tgen');
+  await page.waitForFunction(() => document.querySelectorAll('#tlist .vrow').length >= 7, null, { timeout: 600000 });
+  ok(true, 'variantes françaises générées avec la voix téléchargée');
+}
+
 await browser.close(); server.close();
 await rm(DIST2, { recursive: true, force: true });
 if (failed) { console.log(`\n${failed} échec(s)`); process.exit(1); }

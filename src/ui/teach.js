@@ -1,9 +1,11 @@
 // « Montre-moi comment on dit » : j'enregistre ma voix, l'app propose des réécritures phonétiques, les classe par ressemblance
 // acoustique (MFCC + DTW, local) et je garde la meilleure dans le dictionnaire de la langue.
-import { esc, toast } from '../lib/util.js';
+import { esc, toast, fmtMB } from '../lib/util.js';
 import { getSetting, dbSet, setSetting } from '../db.js';
-import { generate } from '../engine.js';
-import { listVoices } from '../voicestore.js';
+import { generate, downloadBaseModel } from '../engine.js';
+import { listVoices, installCatalogVoice } from '../voicestore.js';
+import { voiceStatus } from '../lib/voicepick.js';
+import { isBlocked } from '../lib/dlcheck.js';
 import { playSamples, stopPlayback } from '../audio.js';
 import { prepareRecording, floatToInt16, encodeWav, decodeWav, REC_RATE } from '../lib/wav.js';
 import { makeVariants } from '../lib/phonvar.js';
@@ -19,13 +21,20 @@ export async function mount(root, { lang: lang0 = 'ht', word: word0 = '', onBack
   let lang = lang0;
   let mine = null;                 // { samples (22 050 Hz), q }
   let rows = [];                   // [{ text, samples, sr, distance, score }]
-  let refMfcc = null, chosen = -1, busy = false, alive = true;
+  let hasVoice = true, dling = false, refMfcc = null, chosen = -1, busy = false, alive = true;
   const rec = createRecorder({ onLevel: (v) => { const m = root.querySelector('#tmeter'); if (m) { m.firstElementChild.style.width = Math.min(100, v * 260) + '%'; m.classList.toggle('hot', v > 0.5); } } });
 
   root.innerHTML = `
   <section class="card">
     <div class="row sp"><h2 style="margin:0">🎤 ${L('th.title')}</h2><button class="btn small" id="tback" type="button">⬅️ ${t('th.back')}</button></div>
     <p class="muted">${t('th.intro')}</p>
+    <div class="msg warn" id="tvbox" style="display:none" role="alert">
+      <b>${L('th.novoice')}</b>
+      <p style="margin:6px 0" id="tvtext"></p>
+      <div class="row"><button class="btn primary" id="tvdl" type="button">⬇️ ${L('gen.setup.btn')}</button></div>
+      <div class="bar" id="tvbar" style="margin-top:10px;display:none"><i></i></div>
+      <p class="muted" id="tvstat" style="margin:6px 0 0"></p>
+    </div>
     <div class="seg" role="group" id="tlang" style="margin-bottom:12px"><button data-l="ht">Kreyòl</button><button data-l="fr">Français</button></div>
     <label for="tw">${L('th.word')}</label>
     <input id="tw" type="text" autocomplete="off" value="${esc(word0)}">
@@ -54,19 +63,45 @@ export async function mount(root, { lang: lang0 = 'ht', word: word0 = '', onBack
   const S = (id) => root.querySelector('#' + id);
   const word = () => S('tw').value.trim();
 
-  const renderRec = () => { S('trec').textContent = '⏺️ ' + t(rec.recording ? 'st.recstop' : 'st.rec'); S('tmine').disabled = !mine || rec.recording; S('tgen').disabled = !mine || !word() || busy || rec.recording; };
+  const renderRec = () => { S('trec').textContent = '⏺️ ' + t(rec.recording ? 'st.recstop' : 'st.rec'); S('tmine').disabled = !mine || rec.recording; S('tgen').disabled = !mine || !word() || busy || rec.recording || !hasVoice; };
   const markLang = () => S('tlang').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.l === lang));
   const qmsg = (i) => t(i.code === 'noise' ? (i.level === 'bad' ? 'q.noisebad' : 'q.noisewarn') : 'q.' + i.code);
 
   async function voiceFor() {
-    const voices = await listVoices();
     const p = await getSetting('genprefs', {});
-    const cand = voices.filter((v) => v.installed && v.lang === lang);
-    return { v: cand.find((x) => x.id === p.voices?.[lang]) || cand[0], p };
+    return { v: voiceStatus(await listVoices(), lang, p).voice, p };
   }
+  // Encadré « aucune voix » : vérifié à l'ouverture, au changement de langue et après un téléchargement
+  async function checkVoice() {
+    const p = await getSetting('genprefs', {});
+    const st = voiceStatus(await listVoices(), lang, p);
+    if (!alive) return;
+    hasVoice = !!st.voice;
+    S('tvbox').style.display = hasVoice ? 'none' : '';
+    if (!hasVoice) {
+      S('tvtext').textContent = (lang === 'fr' ? 'Voix : Siwis (medium)' : 'Vwa debaz kreyòl (Meta MMS)') + (st.missing?.size ? ' · ' + fmtMB(st.missing.size) : '') + ' · ' + t('th.wifi');
+      S('tvdl').disabled = dling;
+    }
+    renderRec();
+  }
+  S('tvdl').onclick = async () => {
+    if (dling) return;
+    dling = true; const l = lang; S('tvdl').disabled = true;
+    const bar = S('tvbar'), st = S('tvstat'); bar.style.display = ''; bar.firstElementChild.style.width = '0'; st.textContent = '';
+    const prog = (g, tot) => { bar.firstElementChild.style.width = (100 * g / tot) + '%'; st.textContent = `${fmtMB(g)} / ${fmtMB(tot)}${g >= tot ? ' · ' + t('vo.verify') : ''}`; };
+    try {
+      if (l === 'fr') await installCatalogVoice('fr_FR-siwis-medium', prog); else await downloadBaseModel(prog);
+      toast(t('gen.ready'));
+    } catch (e) {
+      console.error(e);
+      if (alive) { bar.style.display = 'none'; st.innerHTML = isBlocked(e) ? L('vo.blocked') : esc(t('common.error') + ' : ' + e.message); S('tvdl').textContent = '🔄 ' + t('common.retry'); }
+    }
+    dling = false;
+    if (alive) { await checkVoice(); if (hasVoice) bar.style.display = 'none'; }
+  };
   const synth = async (text) => {
     const { v, p } = await voiceFor();
-    if (!v) throw new Error(t('dict.needvoice'));
+    if (!v) { await checkVoice(); throw new Error(t('dict.needvoice')); }
     const r = await generate(text, { voiceId: v.id, speed: p.speed ?? 1, expressivity: p.expr ?? 0.5, pause: 0.2, speaker: p.speakers?.[v.id] || 0, dictionary: [] });
     return { samples: r.samples, sr: r.sampleRate };
   };
@@ -139,7 +174,7 @@ export async function mount(root, { lang: lang0 = 'ht', word: word0 = '', onBack
       S('thint').style.display = ''; S('tfinal').style.display = '';
       S('tchosen').value = rows[0].text; chosen = 0;
       renderRows();
-    } catch (e) { console.error(e); S('tstat').textContent = t('common.error') + ' : ' + e.message; toast(e.message, 'bad'); }
+    } catch (e) { console.error(e); S('tstat').textContent = t('common.error') + ' : ' + e.message; }
     finally { busy = false; bar.style.display = 'none'; if (alive) renderRec(); }
   }
 
@@ -195,7 +230,7 @@ export async function mount(root, { lang: lang0 = 'ht', word: word0 = '', onBack
   S('tgen').onclick = generateVariants;
   S('tw').oninput = renderRec;
   S('tback').onclick = () => { if (onBack) onBack(); };
-  S('tlang').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.l === lang || rec.recording || busy) return; lang = b.dataset.l; markLang(); rows = []; S('tlist').innerHTML = ''; S('tfinal').style.display = 'none'; };
-  markLang(); renderRec();
+  S('tlang').onclick = (e) => { const b = e.target.closest('button'); if (!b || b.dataset.l === lang || rec.recording || busy) return; lang = b.dataset.l; markLang(); rows = []; S('tlist').innerHTML = ''; S('tfinal').style.display = 'none'; S('tvstat').textContent = ''; checkVoice(); };
+  markLang(); renderRec(); checkVoice();
   return () => { alive = false; playChain.tok = -1; stopPlayback(); rec.close(); };
 }

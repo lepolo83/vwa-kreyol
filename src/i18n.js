@@ -79,6 +79,7 @@ const D = {
   'th.usenote': ['Vwa ou ak vwa sentèz la ka sonnen diferan ; se pi bon ak pwòp vwa ou antrene.', 'Ta voix et la voix de synthèse peuvent sonner différemment ; c\'est idéal avec ta propre voix entraînée.'],
   'th.keep': ['Kenbe', 'Garder'], 'th.working': ['Ap jenere {i}/{n} : {s}', 'Génération {i}/{n} : {s}'], 'th.done': ['{n} varyant prè, klase soti nan pi pre a.', '{n} variantes prêtes, classées de la plus proche à la plus éloignée.'],
   'th.needall': ['Ekri mo a, anrejistre w, epi chwazi yon varyant.', 'Écrivez le mot, enregistrez-vous et choisissez une variante.'], 'th.saved': ['Kenbe nan dikisyonè a ✅ (ak nan Estidyo : « Mo mwen yo »)', 'Gardé dans le dictionnaire ✅ (et au Studio : « Mes mots »)'],
+  'th.novoice': ['Ou poko gen vwa pou lang sa a', 'Aucune voix installée pour cette langue'], 'th.wifi': ['sèvi ak Wi-Fi', 'préférez le Wi-Fi'],
   'gen.clips': ['{n} klip vwa pa w', '{n} clip(s) de votre voix'],
   'dict.gen': ['Ap jenere…', 'Génération…'], 'dict.write': ['Ekri yon bagay', 'Écrivez quelque chose'],
 
