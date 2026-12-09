@@ -30,7 +30,8 @@ assert res.returncode == 0, res.stderr
 app = json.loads(res.stdout)
 bad = 0
 for t, mine in zip(texts, app):
-    official = pp.phonemize_espeak(t, "fr")
+    # piper-phonemize renvoie parfois une dernière « phrase » VIDE après un « ? » suivi d'un guillemet fermant : aucun phonème, ignorée
+    official = [x for x in pp.phonemize_espeak(t, "fr") if x]
     if mine != official:
         bad += 1
         print("DIFF", repr(t), "\n  app     :", ["".join(s) for s in mine], "\n  official:", ["".join(s) for s in official])
