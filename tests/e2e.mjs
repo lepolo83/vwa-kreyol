@@ -241,8 +241,14 @@ info = await gen('ht', 'base', 'Vwa yo rete menm jan.'); ok(true, 'synthèse cr�
   await page.click('[data-tab=studio]'); await page.waitForSelector('#sent');
   await page.click('#lang button[data-l=ht]'); await page.selectOption('#flt', 'mine'); await page.waitForTimeout(400);
   ok((await page.textContent('#cat')).includes('Mes mots') && (await page.textContent('#sent')).includes('Lepolo') && (await page.textContent('#cat')).includes('✅'), 'Studio : « Mes mots » contient le mot enregistré');
-  await page.click('#nextTodo'); await page.waitForTimeout(300);
-  ok((await page.textContent('#sent')).includes('Lepolo') && !(await page.textContent('#cat')).includes('✅'), 'Studio : phrase suivante à enregistrer : « ' + (await page.textContent('#sent')) + ' »');
+  ok((await page.textContent('#pos')).trim() === '1 / 4', 'Studio : « Mes mots » contient exactement 4 éléments : le mot + ses 3 phrases (' + (await page.textContent('#pos')).trim() + ')');
+  const mwTexts = [];
+  for (let i = 0; i < 4; i++) {
+    await idb(async (db, k) => new Promise((r) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(k, 'studio_idx'); t.oncomplete = r; }), i);
+    await page.click('#lang button[data-l=fr]'); await page.click('#lang button[data-l=ht]'); await page.waitForTimeout(300);
+    mwTexts.push((await page.textContent('#sent')).trim());
+  }
+  ok(mwTexts[0] === 'Lepolo' && mwTexts.slice(1).every((x) => x.includes('Lepolo')), 'Studio : les 4 éléments contiennent le mot enseigné : ' + mwTexts.join(' | '));
   await page.selectOption('#flt', 'all');
   // génération avec le clip inséré (voix créole de base, hors ligne)
   info = await gen('ht', 'base', 'Bonjou Lepolo ak tout moun. Mwen kontan wè Lepolo.');
